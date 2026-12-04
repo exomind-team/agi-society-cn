@@ -1,5 +1,6 @@
 import { beforeMentorWithdrawal, isWithdrawnRelation } from './fixtures/withdrawn-mentor-contract.mjs'
 import { withoutCnkiAuthorPage } from './fixtures/cnki-author-page-contract.mjs'
+import { isSiteNavigationMigration } from './fixtures/site-navigation-migrations.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import crypto from 'node:crypto'
@@ -20,14 +21,14 @@ const contactSource=fs.readFileSync('content/contact/index.md','utf8')
 const homeNewsSource=fs.readFileSync('.vitepress/theme/components/HomeNewsTeaser.vue','utf8')
 const homeSource=fs.readFileSync('content/index.md','utf8')
 const memberRosterSource=fs.readFileSync('content/about/team.md','utf8')
-for(const e of old.relations) if(!isWithdrawnRelation(key(e),now)) {
+for(const e of old.relations) if(!isWithdrawnRelation(key(e),now)&&!isSiteNavigationMigration(key(e),now)) {
  const migration=homepageLinkMigrations.find(item=>JSON.stringify(item.relation)===key(e))?.replacement
  if(migration==='about-contact-navigation'){assert.ok(navSource.includes("link: '/contact/'"));continue}
  if(migration==='contact-page-resource-index'){assert.ok(contactSource.includes('documents_and_qq_group'));continue}
  if(migration==='homepage-news-teaser-component'){assert.ok(homeNewsSource.includes("withBase('/news')"));continue}
  if(migration==='member-roster'){
   const id=e.to.split('/').pop()
-  assert.ok(homeSource.includes('/contact/team'))
+  assert.ok(homeSource.includes('/wiki/people/index'))
   assert.ok(memberRosterSource.includes('../wiki/people/'+id+'|'))
   continue
  }

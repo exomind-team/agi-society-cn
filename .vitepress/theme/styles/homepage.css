@@ -1,212 +1,23 @@
-/* ===========================================================
-   homepage.css — 首页分区系统
-   全 CSS 变量驱动，亮/暗模式自动切换
-   修改颜色 → vars.css
-   =========================================================== */
-
-/* ===========================================================
-   Hero — 深色全屏（AGI Conference 风格）
-   =========================================================== */
-.VPHero {
-  min-height: calc(100vh) !important;
-  display: flex !important;
-  align-items: center !important;
-  padding: 0 24px !important;
-  text-align: left !important;
-  background: var(--ag-hero-bg) !important;
-}
-.VPHero .container {
-  max-width: 960px !important;
-  margin: 0 auto !important;
-  width: 100% !important;
-  padding: 80px 0 !important;
-}
-.VPHero .main { max-width: 100% !important; }
-.VPHero .image  { display: none !important; }
-
-.VPHero .name {
-  font-family: "Noto Serif SC", "Cormorant Garamond", Georgia, serif !important;
-  font-size: 56px !important; font-weight: 700 !important;
-  line-height: 1.2 !important; letter-spacing: -0.01em !important;
-  color: var(--ag-hero-text) !important;
-  background: none !important;
-  -webkit-text-fill-color: var(--ag-hero-text) !important;
-  max-width: 100% !important; text-align: left !important;
-}
-.VPHero .text {
-  font-family: "Cormorant Garamond", Georgia, serif !important;
-  font-size: 32px !important; font-weight: 400 !important; font-style: italic !important;
-  color: var(--ag-hero-subtitle) !important;
-  margin-top: 12px !important; line-height: 1.3 !important; text-align: left !important;
-}
-.VPHero .tagline {
-  font-family: "Noto Sans SC", sans-serif !important;
-  font-size: 17px !important; color: var(--ag-hero-subtitle) !important;
-  margin-top: 20px !important; line-height: 1.6 !important;
-  text-align: left !important; max-width: 560px !important;
-}
-.VPHero .actions {
-  justify-content: flex-start !important;
-  margin-top: 40px !important; gap: 16px !important;
+/* Historical homepage material still uses these archive classes. */
+.section :is(.research-grid, .knowledge-grid, .team-grid) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 1.25rem;
+  margin-top: 1.25rem;
 }
 
-/* CTA 按钮 */
-.VPHero .VPButton.brand {
-  background: var(--ag-hero-btn-brand-bg) !important;
-  border: 1px solid var(--ag-hero-btn-brand-bg) !important;
-  border-radius: 2px !important; letter-spacing: 1px !important;
-  text-transform: uppercase !important; padding: 14px 32px !important;
-  font-family: "Noto Sans SC", sans-serif !important;
-  font-size: 14px !important; font-weight: 500 !important;
-  color: var(--ag-hero-btn-brand-text) !important;
-  transition: background 0.2s, border-color 0.2s, color 0.2s !important;
-}
-.VPHero .VPButton.brand:hover {
-  background: var(--ag-divider) !important;
-  border-color: var(--ag-divider) !important;
-  color: #fff !important;
-}
-.VPHero .VPButton.alt {
-  background: transparent !important;
-  border: 1px solid var(--ag-hero-text) !important;
-  border-radius: 2px !important; letter-spacing: 1px !important;
-  text-transform: uppercase !important; padding: 14px 32px !important;
-  font-family: "Noto Sans SC", sans-serif !important;
-  font-size: 14px !important; font-weight: 500 !important;
-  color: var(--ag-hero-text) !important;
-  transition: border-color 0.2s, color 0.2s !important;
-}
-.VPHero .VPButton.alt:hover {
-  border-color: var(--ag-divider) !important;
-  color: var(--ag-divider) !important;
+.section :is(.research-card, .knowledge-card, .team-member, .conference-highlight) {
+  padding: 1rem;
+  border-top: 1px solid var(--site-line);
+  background: var(--site-surface);
 }
 
-/* 隐藏 VitePress 默认 Features */
-.VPFeatures { display: none !important; }
+.conference-highlight { border-left: 3px solid var(--site-accent); }
+.conference-archive table { max-width: 100%; }
+.team-member em { display: block; color: var(--site-muted); }
+.section-divider { border-top: 1px solid var(--site-line); margin-block: 1.5rem; }
 
-/* ===========================================================
-   分区 — 明暗交替
-   =========================================================== */
-.section {
-  padding: 56px 24px;
-  background: var(--ag-section-bg);
-  color: var(--ag-text);
-}
-.section-alt {
-  background: var(--ag-section-alt-bg);
-}
-.section > *,
-.section-alt > * {
-  max-width: 960px;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-/* 2px 品牌分隔线 */
-.section-divider {
-  width: 60px; height: 2px;
-  background: var(--ag-divider);
-  margin: 0 auto;
-}
-
-/* ===========================================================
-   卡片（全变量引用）
-   =========================================================== */
-.research-grid {
-  display: grid; grid-template-columns: 1fr 1fr;
-  gap: 40px; margin-top: 24px;
-}
-.research-card {
-  padding: 28px 32px;
-  border: 1px solid var(--ag-card-border);
-  background: var(--ag-card-bg);
-  transition: border-color 0.2s;
-}
-.research-card:hover { border-color: var(--ag-card-hover-border); }
-.research-card h3 { margin-top: 0; font-size: 22px; font-weight: 600; }
-.research-card p  { font-size: 15px; line-height: 1.7; color: var(--ag-text-secondary); margin-bottom: 16px; }
-.research-card a  { font-size: 13px; font-weight: 500; letter-spacing: 0.5px; text-transform: uppercase; }
-
-.knowledge-grid {
-  display: grid; grid-template-columns: repeat(3, 1fr);
-  gap: 28px; margin-top: 24px;
-}
-.knowledge-card {
-  padding: 24px 28px;
-  border: 1px solid var(--ag-card-border);
-  background: var(--ag-card-bg);
-  transition: border-color 0.2s;
-}
-.knowledge-card:hover { border-color: var(--ag-card-hover-border); }
-.knowledge-card h3 { font-size: 20px; margin-top: 0; font-weight: 600; }
-.knowledge-card p  { font-size: 14px; line-height: 1.7; color: var(--ag-text-secondary); margin-bottom: 14px; }
-.knowledge-card a  { font-size: 13px; font-weight: 500; letter-spacing: 0.5px; text-transform: uppercase; }
-
-/* ===========================================================
-   会议区块
-   =========================================================== */
-.conference-highlight {
-  padding: 28px 32px;
-  border-left: 3px solid var(--ag-divider);
-  margin-bottom: 36px;
-  background: var(--ag-card-bg);
-}
-.conference-highlight h3 { margin-top: 0; }
-.conference-highlight p  { color: var(--ag-text-secondary); margin-bottom: 10px; }
-.conference-highlight strong { color: var(--ag-text); }
-.conference-archive table { width: 100%; border-collapse: collapse; font-size: 15px; }
-.conference-archive th {
-  text-align: left; font-weight: 600; font-size: 12px;
-  letter-spacing: 1px; text-transform: uppercase;
-  color: var(--ag-text-muted);
-  padding-bottom: 8px; border-bottom: 1px solid var(--ag-card-border);
-}
-.conference-archive td {
-  padding: 6px 0;
-  border-bottom: 1px solid var(--ag-card-border);
-  color: var(--ag-text-secondary);
-}
-
-/* ===========================================================
-   团队成员
-   =========================================================== */
-.team-grid {
-  display: grid; grid-template-columns: repeat(3, 1fr);
-  gap: 20px; margin-top: 24px;
-}
-.team-member {
-  padding: 18px 0;
-  border-top: 1px solid var(--ag-card-border);
-  font-size: 14px; line-height: 1.7;
-  color: var(--ag-text-secondary);
-}
-.team-member strong { font-size: 16px; display: block; margin-bottom: 2px; color: var(--ag-text); }
-.team-member em {
-  display: block; font-style: normal;
-  color: var(--ag-text-muted); font-size: 13px; margin-bottom: 4px;
-}
-
-/* ===========================================================
-   参与贡献 + 页脚
-   =========================================================== */
-.section-alt:last-of-type { text-align: center; padding: 40px 24px; }
 .home-footer {
-  text-align: center; padding: 28px 24px;
-  font-size: 12px; color: var(--ag-text-muted); line-height: 1.8;
-  max-width: 960px; margin: 0 auto;
-}
-.home-footer a { color: var(--ag-text-muted); text-decoration: none; }
-.home-footer a:hover { color: var(--ag-divider); }
-
-/* ===========================================================
-   响应式
-   =========================================================== */
-@media (max-width: 768px) {
-  .VPHero { min-height: auto !important; }
-  .VPHero .container { padding: 60px 0 !important; }
-  .VPHero .name { font-size: 36px !important; }
-  .VPHero .text { font-size: 22px !important; }
-  .research-grid, .team-grid { grid-template-columns: 1fr; }
-  .knowledge-grid { grid-template-columns: 1fr; }
-  .section, .section-alt { padding: 40px 20px; }
+  font-size: var(--site-aux-size);
+  color: var(--site-muted);
 }

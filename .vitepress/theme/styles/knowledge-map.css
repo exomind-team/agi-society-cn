@@ -1,6 +1,6 @@
 /* Learning map: native document controls remain usable without hydration. */
 .learning-starts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; margin:28px 0 36px; }
-.learning-starts a { display:flex; flex-direction:column; gap:9px; padding:18px 0; border-top:3px solid var(--vp-c-brand-1); text-decoration:none!important; color:var(--vp-c-text-1); }
+.vp-doc .learning-starts a { display:flex; flex-direction:column; gap:9px; padding:18px 0; border-top:3px solid var(--vp-c-brand-1); text-decoration:none; color:var(--vp-c-text-1); }
 .learning-starts a:nth-child(2) { border-color:var(--vp-c-text-2); }
 .learning-starts a:nth-child(3) { border-color:var(--vp-c-divider); }
 .learning-starts a span { font-size:12px; letter-spacing:.06em; color:var(--vp-c-text-2); }
@@ -27,11 +27,11 @@
 .knowledge-branch-body { margin-left:15px; padding-left:16px; border-left:1px solid var(--vp-c-divider); }
 .knowledge-map li > a, .knowledge-overview { display:block; padding:9px 8px; min-height:44px; overflow-wrap:anywhere; }
 .knowledge-overview { font-size:13px; }
-.knowledge-footnote { font-size:13px; color:var(--vp-c-text-2); margin-top:24px!important; }
+.vp-doc .knowledge-footnote { font-size:var(--site-aux-size); color:var(--vp-c-text-2); margin-top:24px; }
 .knowledge-map a:focus-visible, .knowledge-map summary:focus-visible { outline:2px solid var(--vp-c-brand-1); outline-offset:3px; }
 @media(max-width:640px) { .learning-starts { grid-template-columns:1fr; gap:4px; margin:20px 0 28px; } .learning-starts a { padding:13px 0; gap:4px; } .knowledge-index-heading { flex-wrap:wrap; margin-bottom:12px; } .knowledge-index-heading h2 { margin-bottom:0; } .knowledge-branch-body { margin-left:5px; padding-left:9px; } .knowledge-group > ul { padding-left:5px; } }
 .conference-years { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 24px; margin:20px 0; }
-.conference-years a { display:flex; align-items:baseline; gap:12px; min-height:52px; padding:12px 0; border-bottom:1px solid var(--vp-c-divider); text-decoration:none!important; }
+.vp-doc .conference-years a { display:flex; align-items:baseline; gap:12px; min-height:52px; padding:12px 0; border-bottom:1px solid var(--vp-c-divider); text-decoration:none; }
 .conference-years strong { font-variant-numeric:tabular-nums; font-size:15px; white-space:nowrap; }
 .conference-years a span:nth-child(2) { flex:1; font-size:13px; color:var(--vp-c-text-2); }
 .conference-years a:focus-visible { outline:2px solid var(--vp-c-brand-1); outline-offset:3px; }

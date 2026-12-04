@@ -1,24 +1,37 @@
 import { readFileSync } from 'node:fs'
-import path from 'node:path'
+import { readPeople } from '../../relations/index.mjs'
 
-// Membership roles come from the roster page, not homepage presentation markup.
+const rosterPath = 'content/about/team.md'
+const groupNames = ['创办人', '专家组', '秘书组', '会员组']
+
 export default {
-  watch: ['../../../content/about/team.md'],
+  watch: ['../../../content/about/team.md', '../../../data/people-*.json'],
   load() {
-    const team = readFileSync(path.resolve('content/about/team.md'), 'utf8')
-    const groups = [...team.matchAll(/^\d\. (创办人|专家组|秘书组|会员组)：(.+)$/gm)].map(match => ({
-      label: match[1],
-      people: match[2].split('、').map(raw => {
-        const anchorLink = raw.match(/\[\[#([^|\]]+)(?:\|([^\]]+))?\]\]/)
-        const labelledLink = raw.match(/\[\[[^|\]]+\|([^\]]+)\]\]/)
-        const name = (anchorLink ? (anchorLink[2] || anchorLink[1]) : labelledLink?.[1] || raw.replace(/\[\[([^\]]+)\]\]/g, '$1')).replace(/\\_/g, '_')
-        const anchor = name === '那迪' ? '那孜古力·斯拉木-那迪' : name
-        return { name, role: match[1], path: '/about/team#' + anchor }
-      })
+    // Membership comes from the roster, not from being mentioned in a paper or agenda.
+    const roster = readFileSync(rosterPath, 'utf8')
+    const sourceGroups = [...roster.matchAll(/^\d+\. (创办人|专家组|秘书组|会员组)：(.+)$/gm)]
+    if (sourceGroups.map(([, label]) => label).join() !== groupNames.join()) {
+      throw new Error(`Review the member groups in ${rosterPath}`)
+    }
+
+    const profiles = readPeople()
+    const memberNames = new Set<string>()
+    const memberIds = new Set<string>()
+    const groups = sourceGroups.map(([, label, entries]) => ({
+      label,
+      people: entries.split('、').map(raw => {
+        const link = raw.match(/^\[\[([^|\]]+)(?:\|([^\]]+))?\]\]/)
+        const name = (link ? (link[2] ?? link[1].replace(/^#/, '')) : raw).replace(/\_/g, '_').trim()
+        if (!name || memberNames.has(name)) throw new Error(`Invalid or repeated member ${name} in ${rosterPath}`)
+        memberNames.add(name)
+        const matches = profiles.filter(profile => profile.name === name || profile.aliases.includes(name))
+        if (matches.length > 1) throw new Error(`Ambiguous member profile for ${name} in ${rosterPath}`)
+        const [profile] = matches
+        if (profile && memberIds.has(profile.id)) throw new Error(`Repeated member identity ${profile.id} in ${rosterPath}`)
+        if (profile) memberIds.add(profile.id)
+        return { name, id: profile?.id, href: profile?.href, displayName: profile?.name ?? name }
+      }),
     }))
-    const names = groups.flatMap(group => group.people.map(person => person.name))
-    if (new Set(names).size !== names.length) throw new Error('Duplicate member names require source review')
-    if (groups.length !== 4) throw new Error('Review team source format before rendering')
-    return { featured: groups.slice(0,2).flatMap(group => group.people), secretariat: groups[2].people, members: groups[3].people }
-  }
+    return { groups, otherPeople: profiles.filter(person => !memberIds.has(person.id)) }
+  },
 }

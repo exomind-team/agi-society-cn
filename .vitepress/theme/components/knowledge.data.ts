@@ -6,23 +6,30 @@ import { isDiscoverable } from '../../relations/index.mjs'
 // Build from the Markdown tree, rather than maintain a second table of contents.
 export interface KnowledgeNode { title: string; href: string; children: KnowledgeNode[]; count: number }
 const root = path.resolve('content')
-function page(file: string) {
-  const { data, content } = matter(fs.readFileSync(file, 'utf8'))
+function page(file: string, { data, content }: ReturnType<typeof matter>) {
   const compatibilityTitle: Record<string, string> = {'conference/annual/index.md':'年会总览（历史兼容页）','conference/group/index.md':'组会总览（历史兼容页）'}
   const title = compatibilityTitle[path.relative(root,file).replaceAll(path.sep,'/')] || data.title || data.sidebarTitle || content.match(/^#\s+(.+)$/m)?.[1] || path.basename(file, '.md')
   return { title: String(title).replace(/\*|`/g, ''), href: '/' + path.relative(root, file).replaceAll(path.sep, '/').replace(/\.md$/, '').replace(/\/index$/, '/'), order: Number(data.order ?? 999) }
 }
 function tree(dir: string): KnowledgeNode {
   const index = path.join(dir, 'index.md')
-  const own = fs.existsSync(index) ? page(index) : {title: path.basename(dir), href: '', order:999}
+  const indexSource = fs.existsSync(index) ? matter(fs.readFileSync(index, 'utf8')) : null
+  const own = indexSource && isDirectoryEntry(indexSource.data)
+    ? page(index, indexSource)
+    : { title: path.basename(dir), href: '', order: 999 }
   const children = fs.readdirSync(dir, {withFileTypes:true}).flatMap(entry => {
     const full = path.join(dir,entry.name)
     if(entry.isDirectory()) { const child=tree(full); return child.count ? [child] : [] }
     if(!entry.name.endsWith('.md') || entry.name === 'index.md') return []
-    if (!isDiscoverable(matter(fs.readFileSync(full, 'utf8')).data)) return []
-    return [{...page(full), children:[], count:1}]
+    const source = matter(fs.readFileSync(full, 'utf8'))
+    if (!isDirectoryEntry(source.data)) return []
+    return [{...page(full, source), children:[], count:1}]
   }).sort((a,b)=> ('order' in a ? Number(a.order) : 999)-('order' in b ? Number(b.order) : 999) || a.title.localeCompare(b.title,'zh-CN'))
-  return {...own,children,count:children.reduce((sum,c)=>sum+c.count,fs.existsSync(index)?1:0)}
+  return {...own, children, count: children.reduce((sum, child) => sum + child.count, own.href ? 1 : 0)}
+}
+
+function isDirectoryEntry(frontmatter: ReturnType<typeof matter>['data']) {
+  return isDiscoverable(frontmatter) && frontmatter.archivedDirectory !== true && frontmatter.previewOnly !== true
 }
 export default {
   watch: ['../../../content/**/*.md'],

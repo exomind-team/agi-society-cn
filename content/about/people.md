@@ -3,15 +3,20 @@ title: 协会人物资料
 sidebarTitle: 人物资料
 order: 2
 aside: false
+archivedDirectory: true
+sidebarHide: true
+search: false
+prev: false
+next: false
 ---
 
 # 协会人物资料
 
-从研究方向和代表工作认识已建立独立资料页的协会成员。现职、历史经历与资料来源分别标注；完整分组见[成员名录](/about/team)。
+此资料合辑保留旧链接、出处和引用锚点。现在可从[[/wiki/people/index|人物目录]]按组查找，进入独页阅读最新资料及关联。
 
 <PeopleProfiles />
 
-[查看秘书组与完整成员名录](/about/team)
+[[/wiki/people/index#秘书组|在人物目录查看秘书组]]
 
 ## 照片与引用说明
 

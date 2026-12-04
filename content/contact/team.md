@@ -1,4 +1,14 @@
+---
+archivedDirectory: true
+sidebarHide: true
+search: false
+prev: false
+next: false
+---
+
 # 研究团队
+
+本页保留早期团队介绍及旧引用。请从[[/wiki/people/index|人物目录]]查找全部分组与独页，联系事务见[[/contact/index|联系我们]]。
 
 ## [[/wiki/people/wang-pei|王培]]
 
@@ -54,4 +64,4 @@
 
 ---
 
-[[about/team|查看详细成员介绍 →]]
+[[/wiki/people/index|返回人物目录]] · [[/about/team|核对协会原始名录]]

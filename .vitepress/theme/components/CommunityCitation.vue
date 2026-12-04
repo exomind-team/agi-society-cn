@@ -2,6 +2,7 @@
 import { computed, onMounted, watch, nextTick, ref } from 'vue'
 import { useData, withBase } from 'vitepress'
 import { COMMUNITY_SNAPSHOT, readDrafts } from '../../community/controller.mjs'
+import '../styles/community.css'
 const {page,frontmatter}=useData()
 const related=ref<any[]>([])
 function refresh(){const ps=Array.from(document.querySelectorAll('.vp-doc p'));ps.forEach((p,i)=>{if(!p.id)p.id='community-p-'+i});const route='/'+page.value.relativePath.replace(/\.md$/,'').replace(/(^|\/)index$/,'$1');try{related.value=readDrafts(localStorage).filter(d=>d.reference?.route===route)}catch{related.value=[]}if(location.hash.startsWith('#community-p-'))document.getElementById(location.hash.slice(1))?.scrollIntoView()}

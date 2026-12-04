@@ -24,13 +24,13 @@ import { withBase } from 'vitepress'
 <style scoped>
 .project-roles { margin:24px 0; padding:22px 0; border-block:1px solid var(--vp-c-divider); }
 .project-role-pair { display:grid; grid-template-columns:minmax(0,1fr) 110px minmax(0,1fr); align-items:center; gap:20px; }
-.project-role-node { display:flex; flex-direction:column; align-items:center; gap:8px; padding:12px 6px; min-width:0; text-align:center; text-decoration:none!important; }
+.project-roles .project-role-node { display:flex; flex-direction:column; align-items:center; gap:8px; padding:12px 6px; min-width:0; text-align:center; text-decoration:none; }
 .project-role-node > svg { width:32px; height:32px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
 .project-role-node strong { font-size:16px; }
 .project-role-node span, figcaption { font-size:12px; color:var(--vp-c-text-2); line-height:1.7; }
-.project-role-exchange { display:flex; flex-direction:column; gap:12px; font-size:11px; text-align:center; color:var(--vp-c-text-2); }
+.project-role-exchange { display:flex; flex-direction:column; gap:12px; font-size:var(--site-aux-size); text-align:center; color:var(--vp-c-text-2); }
 .project-role-exchange svg { display:block; width:100%; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; }
 figcaption { margin-top:18px; text-align:center; }
 .project-roles a:focus-visible { outline:2px solid var(--vp-c-brand-1); outline-offset:3px; }
-@media(max-width:480px) { .project-role-pair { grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr); gap:5px; } .project-role-node strong { font-size:14px; } .project-role-node span { font-size:11px; } }
+@media(max-width:480px) { .project-role-pair { grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr); gap:5px; } .project-role-node strong { font-size:14px; } }
 </style>

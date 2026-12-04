@@ -10,10 +10,11 @@ const hasClass = (n,c) => (attrs(n).class || '').split(' ').includes(c)
 const normalizeRoute = value => new URL(value,'https://site.invalid/').pathname.replace(/^\/agi-society-cn(?=\/|$)/,'') || '/'
 assert.equal(all(home,n=>hasClass(n,'person-featured')).length,0,'The homepage links to the association roster instead of repeating the directory')
 assert.equal(all(home,n=>hasClass(n,'person-secretary')).length,0)
-assert.equal(all(home,n=>hasClass(n,'home-members')).length,1)
-const rosterLink = all(home,n=>n.tagName==='a'&&n.childNodes?.some(c=>c.nodeName==='#text'&&c.value.includes('更多协会成员')))[0]
+const explore = all(home,n=>hasClass(n,'home-explore'))[0]
+assert.ok(explore)
+const rosterLink = all(explore,n=>n.tagName==='a'&&n.childNodes?.some(c=>c.nodeName==='#text'&&c.value.includes('人物目录')))[0]
 assert.ok(rosterLink)
-assert.equal(normalizeRoute(attrs(rosterLink).href),'/contact/team')
+assert.equal(normalizeRoute(attrs(rosterLink).href),'/wiki/people/')
 const fullProfiles = all(peoplePage,n=>hasClass(n,'full-person'))
 assert.equal(fullProfiles.length,profiles.length,'All person profiles remain available on the separate people page')
 for (const id of ['liu-kai','li-xiang','naziguli-slam','huang-yinghui']) {

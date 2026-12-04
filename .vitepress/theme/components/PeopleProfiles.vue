@@ -15,8 +15,7 @@ function revealSource(id: string) {
 onMounted(() => { if (location.hash) revealSource(decodeURIComponent(location.hash.slice(1))) })
 const roleFor = (name: string) => {
   const profile = profiles.value.find(person => person.name === name || person.aliases?.includes(name))
-  const roster = [...data.featured, ...data.secretariat, ...data.members]
-  return roster.find(person => person.name === name || profile?.aliases?.includes(person.name))?.role ?? '协会成员'
+  return data.groups.find(group => group.people.some(person => person.id === profile?.id))?.label
 }
 </script>
 <template>
@@ -25,7 +24,7 @@ const roleFor = (name: string) => {
     <article v-for="person in profiles" :key="person.id" class="full-person" :aria-labelledby="personId ? undefined : person.id" :aria-label="personId ? person.name : undefined">
       <header class="full-person-header">
         <figure v-if="portraitUrl(person.portrait?.file)"><img :src="portraitUrl(person.portrait.file)" :alt="person.name" loading="lazy" width="400" height="400" /><figcaption><a :href="person.portrait.sourceUrl.startsWith('/') ? withBase(person.portrait.sourceUrl) : person.portrait.sourceUrl" @click="person.portrait.sourceUrl.startsWith('#') && revealSource(person.portrait.sourceUrl.slice(1))">照片来源</a><span v-if="person.portrait.caption"> · {{ person.portrait.caption }}</span></figcaption></figure>
-        <div><p class="profile-role">{{ roleFor(person.name) }} · 中国通用人工智能协会</p><h2 v-if="!personId" :id="person.id"><a :href="withBase('/wiki/people/'+person.id)">{{ person.name }}</a></h2><p v-if="!personId"><a :href="withBase('/wiki/people/'+person.id)">打开人物独页与关联资料 ↗</a></p><p class="profile-affiliation">{{ person.affiliation }}</p><p>{{ person.summary }}</p><p class="profile-verified">资料核验：{{ person.verifiedOn }}</p></div>
+        <div><p v-if="roleFor(person.name)" class="profile-role">{{ roleFor(person.name) }} · 中国通用人工智能协会</p><h2 v-if="!personId" :id="person.id"><a :href="withBase('/wiki/people/'+person.id)">{{ person.name }}</a></h2><p v-if="!personId"><a :href="withBase('/wiki/people/'+person.id)">打开人物独页与关联资料 ↗</a></p><p class="profile-affiliation">{{ person.affiliation }}</p><p>{{ person.summary }}</p><p class="profile-verified">资料核验：{{ person.verifiedOn }}</p></div>
       </header>
       <p v-if="person.identityBoundary" class="profile-boundary">{{ person.identityBoundary }}</p>
       <section v-for="section in person.sections" :key="section.title" class="profile-section">

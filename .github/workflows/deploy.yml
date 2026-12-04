@@ -23,6 +23,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      VITEPRESS_PREVIEW: 'false'
     steps:
       - uses: actions/checkout@v7
 
@@ -46,7 +48,12 @@ jobs:
         run: mv dist dist-pages
 
       - name: Check GitHub Pages content links and assets
-        run: node scripts/check-content-links.mjs --dist=dist-pages --base=/agi-society-cn/
+        run: |
+          node scripts/check-content-links.mjs --dist=dist-pages --base=/agi-society-cn/
+          node --test tests/site-mode-gate.test.mjs tests/site-design.test.mjs
+        env:
+          TEST_DIST: dist-pages
+          VITEPRESS_BASE: /agi-society-cn/
 
       - name: Build root-path site for Tencent Cloud mirror
         run: npx vitepress build
@@ -59,7 +66,12 @@ jobs:
           printf '%s\n' "$GITHUB_SHA" > dist-mirror/deployment-revision.txt
 
       - name: Check Tencent Cloud mirror content links and assets
-        run: node scripts/check-content-links.mjs --dist=dist-mirror --base=/
+        run: |
+          node scripts/check-content-links.mjs --dist=dist-mirror --base=/
+          node --test tests/site-design.test.mjs
+        env:
+          TEST_DIST: dist-mirror
+          VITEPRESS_BASE: /
 
       - name: Build WordPress subpath site for Tencent Cloud
         run: npx vitepress build

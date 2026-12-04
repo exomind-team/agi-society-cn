@@ -9,15 +9,13 @@ content-order: order
 
 <section class="section association-intro" id="协会">
 
-## 中国通用人工智能协会
+## 关于协会 {#中国通用人工智能协会}
 
 协会由[[/wiki/people/wang-pei|王培]]教授发起，研究与交流涉及计算机科学、哲学、认知科学和教育。本站整理相关理论、开源项目与会议资料，方便查阅原文、了解研究进展，也为动手实践提供入口。
 
 [认识协会](/about/) · [研究方向](/research/)
 
 </section>
-
-<HomeNewsTeaser variant="inline" />
 
 <section class="section home-learning" id="知识库">
 
@@ -59,34 +57,26 @@ content-order: order
 
 </section>
 
-<section class="section home-members">
+<section class="section home-explore" id="继续浏览">
 
-## 协会成员
+## 继续浏览 {#探索与参与}
 
-协会分组名录与成员介绍集中在协会成员页；人物独页和研究资料也可从知识百科浏览。
+<nav id="协会成员" aria-label="人物、知识与贡献">
 
-[更多协会成员 ↗](/contact/team)
+- [[/wiki/people/index|人物目录]]
+- [[/wiki/papers/index|论文条目]]
+- [[/wiki/index|知识百科]]
+- [[/learn/map|知识地图]]
+- [[/contact/contributing/formats|补充与修正]]
 
-</section>
-
-<!-- 分隔线 -->
-<div class="section-divider"></div>
-
-
-<section class="section home-knowledge" id="继续浏览">
-
-## 继续浏览
-
-从协会知识库查找人物、论文、理论和思想书库；知识地图提供独立的站点浏览入口。
-
-[协会知识库](/wiki/) · [知识地图](/learn/map) · [社区演示](/community) · [补充与修正](/contact/contributing/formats)
+</nav>
 
 </section>
 
 <template #conference>
-<section class="conference-shelf">
+<section class="conference-shelf" aria-labelledby="conference-shelf-title">
 
-<h2>会议书架</h2>
+<h2 id="conference-shelf-title">会议书架</h2>
 <p class="shelf-years">2016 <span aria-hidden="true">—</span> 2026</p>
 <p>十一届年会的议程、报告与录像，按年份查阅。</p>
 

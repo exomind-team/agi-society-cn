@@ -1,5 +1,6 @@
 import { beforeMentorWithdrawal, isWithdrawnRelation } from './fixtures/withdrawn-mentor-contract.mjs'
 import { withoutCnkiAuthorPage } from './fixtures/cnki-author-page-contract.mjs'
+import { isSiteNavigationMigration } from './fixtures/site-navigation-migrations.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import crypto from 'node:crypto'
@@ -33,14 +34,14 @@ assert.deepEqual(people.filter(p=>!['huang-yinghui','wang-tao','qi-haibin'].incl
 for(const old of frozen.identities){const p=people.find(p=>p.id===old.id);assert.deepEqual({id:p.id,name:p.name,aliases:p.aliases},old)}
 const graph=buildRelations({people,pages:readPages('content')});const key=e=>JSON.stringify([e.from,e.to,e.role,e.rule,e.source,e.status,e.confidence]);const current=new Set(graph.edges.map(key))
 for(const old of frozen.relations){
- if(isWithdrawnRelation(old,current)) continue
+ if(isWithdrawnRelation(old,current)||isSiteNavigationMigration(old,current)) continue
  const migration=homepageLinkMigrations.find(item=>JSON.stringify(item.relation)===old)?.replacement
  if(migration==='about-contact-navigation'){assert.ok(navSource.includes("link: '/contact/'"));continue}
  if(migration==='contact-page-resource-index'){assert.ok(contactSource.includes('documents_and_qq_group'));continue}
  if(migration==='homepage-news-teaser-component'){assert.ok(homeNewsSource.includes("withBase('/news')"));continue}
  if(migration==='member-roster'){
   const id=JSON.parse(old)[1].split('/').pop()
-  assert.ok(homeSource.includes('/contact/team'))
+  assert.ok(homeSource.includes('/wiki/people/index'))
   assert.ok(memberRosterSource.includes('../wiki/people/'+id+'|'))
   continue
  }
@@ -56,7 +57,7 @@ assert.deepEqual(boundary.routes.filter(p=>!['/wiki/people/huang-yinghui','/wiki
 assert.deepEqual(boundary.sourceFiles.filter(p=>!['/source/content/about/image/people/huang-yinghui-ccnu.png','/source/content/about/image/people/wang-tao-hbue.jpg'].includes(p)),[...frozen.boundary.sourceFiles,'/source/content/about/image/people/li-xiang.jpg','/source/content/about/image/people/liu-kai-personal-introduction-pptx.jpeg','/source/content/about/image/people/naziguli-slam-xbmu.jpg'].sort())
 assert.deepEqual(boundary.unlisted,frozen.boundary.unlisted)
 assert.equal(boundary.notice,frozen.boundary.notice)
-for(const file of ['dist/index.html','dist/about/team.html']) assert.ok(fs.readFileSync(file,'utf8').includes('/wiki/people/li-xiang'),`Visible entry: ${file}`)
+for(const file of ['dist/wiki/people/index.html','dist/about/team.html']) assert.ok(fs.readFileSync(file,'utf8').includes('/wiki/people/li-xiang'),`Visible entry: ${file}`)
 assert.ok(fs.readFileSync('dist/wiki/people/li-xiang.html','utf8').includes('照片来源'))
 console.log('PASS Li Xiang layer: preserve all d594 8 profiles/16 identities/662 relations/7 historical portrait hashes; verify Liu Kai and Li Xiang portrait additions, one new identity/page and 14 agenda backlinks; 5 precise release-boundary additions; 12 unlisted unchanged.')
 

@@ -24,7 +24,8 @@ for(const id of ['wang-pei','hu-xiangen','xu-yingjin','wei-yidong','sang-xinmin'
 assert.ok(hrefs(team,'/about/team').has('/wiki/people/wang-tao'),'The member roster links Wang Tao to his independent page')
 for(const id of ['wang-pei','liu-kai','xu-yingjin','naziguli-slam','wei-yidong','li-xiang']) assert.ok(hrefs(contactTeam,'/contact/team').has('/wiki/people/'+id),`Research team page direct profile link: ${id}`)
 assert.ok(hrefs(home).has('/wiki/people/'),'Homepage navigation exposes the people index')
-assert.ok(hrefs(home).has('/contact/team'),'Homepage provides a single link to the association member roster')
+assert.ok(hrefs(home).has('/wiki/people/'),'Homepage provides the canonical route to the association member roster')
+assert.ok(!hrefs(home).has('/contact/team'),'The compatibility route is no longer a competing directory')
 for(const article of secretariat){
  const id=attrs(article)['data-person-id']
  if(!id)continue

@@ -11,6 +11,8 @@ outline: false
 
 不知道先看哪一页，可以从下面三个入口选一个：了解基本假设、试一个推理例子，或找项目代码。完整目录按主题展开，理论、实现、应用、思想与会议资料都在其中。NARS 是已有资料较完整的起点；想了解其他 AGI 路线，可接着看下方导读与 ACA 专题。
 
+[[/wiki/index|知识百科]] · [[/wiki/people/index|人物目录]] · [[/wiki/papers/index|论文条目]]
+
 <KnowledgeMap />
 
 ## 继续学习与参与
@@ -25,13 +27,12 @@ outline: false
 
 资料缺少出处、链接失效，或者教程里有一步说不清，都可以提交修改。正文以 Markdown 保存，通过 [GitHub 修改与 Pull Request](https://github.com/exomind-team/agi-society-cn) 协作，格式与审核方式见[贡献指南](/contact/contributing/formats)。提交后仍需审核；涉及版权或个人资料时，请先核实来源与许可。
 
-[旧维基入口](/wiki/)仍可使用。上方五组主题目录整理理论、实现、应用、思想与会议材料，剩余的协会介绍、人物、联系、新闻等页面放在“全站补充索引”中；六组目录覆盖本站全部 Markdown 页面。
+上方五组主题目录整理理论、实现、应用、思想与会议材料，协会介绍、人物、联系和新闻等入口在“全站补充索引”。原始资料和旧链接仍可通过各条目的出处访问。
 
 ## 外部资料与历史入口
 
 - [AGI 资源导读](/contact/documents_and_qq_group)：24 项原文、代码、视频与社群线索，每项注明核验范围。
 - [NARS 学习资源](/research/nars/theory/learning_resources)：课程、著作与外部研究入口。
-- [协会现行官网](https://www.agi-society.cn/)：原有协会信息与通知；本先锋版尚未替换其正式域名。
 
 <details>
 <summary>OpenNARS 国际项目与历史研讨资料</summary>

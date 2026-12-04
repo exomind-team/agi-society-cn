@@ -4,6 +4,7 @@ import {execFileSync} from 'node:child_process'
 import {readPeople,readPages,buildRelations} from '../.vitepress/relations/index.mjs'
 import {withdrawnRelations,beforeMentorWithdrawal} from './fixtures/withdrawn-mentor-contract.mjs'
 import {withoutCnkiAuthorPage} from './fixtures/cnki-author-page-contract.mjs'
+import {isSiteNavigationMigration} from './fixtures/site-navigation-migrations.mjs'
 const navigationPromotions=JSON.parse(fs.readFileSync('tests/fixtures/member-navigation-promotions.json','utf8'))
 const base='6b3263bf2647321ece20a5e60562eb0c887f085e'
 const prior=file=>execFileSync('git',['show',base+':'+file],{encoding:'utf8',maxBuffer:32*1024*1024})
@@ -27,7 +28,9 @@ const key=e=>JSON.stringify([e.from,e.to,e.role,e.rule,e.source,e.status,e.confi
 const graph=buildRelations({people:readPeople(),pages:readPages('content')})
 const current=new Set(graph.edges.map(key))
 const isPromoted=k=>{const [from,to,role,rule]=JSON.parse(k);const promotion=navigationPromotions.find(item=>item.from===from&&item.to===to);const promoted=promotion&&((role==='mention'&&rule==='unique-name-mention')||(role==='link'&&rule==='explicit-markdown-link'));return Boolean(promoted&&current.has(JSON.stringify([from,to,'link',promotion.rule,from,'confirmed','explicit'])))}
-const removed=new Set(old.relations.map(key).filter(k=>!current.has(k)&&!isPromoted(k)))
+const homePaths=JSON.parse(fs.readFileSync('tests/fixtures/profile-additions-contract.json','utf8')).homepageLinkMigrations
+const movedHome=new Set(homePaths.map(item=>JSON.stringify(item.relation)))
+const removed=new Set(old.relations.map(key).filter(k=>!current.has(k)&&!isPromoted(k)&&!movedHome.has(k)&&!isSiteNavigationMigration(k,current)))
 assert.deepEqual(removed,withdrawnRelations,'Exactly two claims and their three prose links removed; no broad historical exemptions')
 const rawFiles=execFileSync('git',['ls-tree','-r','--name-only',base,'--','content/sources/transcripts'],{encoding:'utf8'}).trim().split('\n')
 for(const file of rawFiles) assert.equal(fs.readFileSync(file,'utf8'),prior(file),'Original transcript unchanged: '+file)

@@ -1,46 +1,61 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { withBase } from 'vitepress'
 import entries from '../../../data/research-preview.json'
+import { newsVisit, samePage } from '../news-navigation'
 
 const topic = ref('全部')
 const query = ref('')
 const searchInput = ref<HTMLInputElement | null>(null)
 const categories = ['全部', '会议报告', '研究资料', '工程实现']
+let listUrl: URL | undefined
+let restoring = false
 const filtered = computed(() => entries.filter(entry =>
   (topic.value === '全部' || entry.category === topic.value) &&
   `${entry.title} ${entry.summary} ${entry.tags.join(' ')}`.toLowerCase().includes(query.value.trim().toLowerCase())))
-function sync() {
-  const url = new URL(location.href)
+function filteredUrl() {
+  // VitePress may update location during capture, before the link handler runs.
+  const url = new URL(listUrl ?? location.href)
   topic.value === '全部' ? url.searchParams.delete('topic') : url.searchParams.set('topic', topic.value)
   query.value ? url.searchParams.set('q', query.value) : url.searchParams.delete('q')
-  history.replaceState(history.state, '', url)
+  return url
 }
+function sync() {
+  if (!restoring && listUrl && samePage(location.pathname, listUrl.pathname)) {
+    history.replaceState(history.state, '', filteredUrl())
+  }
+}
+watch(query, sync, { flush: 'sync' })
 function choose(value: string) { topic.value = value; sync() }
 async function reset() {
   topic.value = '全部'; query.value = ''; sync()
   await nextTick()
   searchInput.value?.focus()
 }
-function remember(event?: MouseEvent) {
-  try {
-    sessionStorage.setItem('agi-preview-return', location.pathname + location.search + '#research-index')
-    const anchor = (event?.currentTarget as HTMLElement | undefined)
-    if (anchor?.id) sessionStorage.setItem('agi-preview-focus', anchor.id)
-  } catch {}
+function remember(event: MouseEvent) {
+  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+  const anchor = event.currentTarget as HTMLAnchorElement
+  newsVisit.value = {
+    destination: anchor.pathname,
+    returnTo: withBase('/news') + filteredUrl().search + '#research-index',
+    focusId: anchor.id,
+  }
 }
 function restore() {
-  const params = new URLSearchParams(location.search)
-  const selected = params.get('topic')
+  if (!samePage(location.pathname, withBase('/news'))) return
+  listUrl = new URL(location.href)
+  const selected = listUrl.searchParams.get('topic')
+  restoring = true
   topic.value = selected && categories.includes(selected) ? selected : '全部'
-  query.value = params.get('q') || ''
+  query.value = listUrl.searchParams.get('q') || ''
+  restoring = false
 }
 onMounted(() => {
   restore()
+  const visit = newsVisit.value
+  newsVisit.value = null
   if (location.hash === '#research-index') nextTick(() => {
-    let id = ''
-    try { id = sessionStorage.getItem('agi-preview-focus') || ''; sessionStorage.removeItem('agi-preview-focus') } catch {}
-    const target = id && document.getElementById(id)
+    const target = visit && document.getElementById(visit.focusId)
     if (target && target.closest('#research-index')) {
       const disclosure = target.closest('details')
       if (disclosure) disclosure.open = true
@@ -55,11 +70,11 @@ onUnmounted(() => window.removeEventListener('popstate', restore))
 
 <template>
   <div class="research-home research-news">
-        <section id="research-index" class="research-index" aria-labelledby="index-title">
-          <div class="research-section-head"><div><h2 id="index-title">新闻动态</h2><p>这里整理会议报告、研究资料与项目入口。日期按原始资料标注；人工维护，未接入自动新闻采集。</p></div><a :href="withBase('/research/')">全部研究</a></div>
+        <section id="research-index" class="research-index" aria-label="会议、研究和工程资料">
+          <div class="research-section-head"><p>这里整理会议报告、研究资料与项目入口。日期按原始资料标注；人工维护，未接入自动新闻采集。</p><a :href="withBase('/research/')">全部研究</a></div>
           <div class="research-controls">
             <div class="research-filters" role="group" aria-label="按资料类型筛选"><button v-for="category in categories" :key="category" :aria-pressed="topic === category" @click="choose(category)">{{ category }}</button></div>
-            <label class="research-filter-search"><span class="sr-only">筛选本页资料</span><input ref="searchInput" v-model="query" type="search" placeholder="筛选本页资料" @input="sync" /></label>
+            <label class="research-filter-search"><span class="visually-hidden">筛选本页资料</span><input ref="searchInput" v-model="query" type="search" placeholder="筛选本页资料" /></label>
           </div>
           <p class="research-count" role="status" aria-live="polite">{{ filtered.length }} 条资料<span v-if="topic !== '全部'"> · {{ topic }}</span></p>
           <div v-if="!filtered.length" class="research-empty"><h3>没有匹配的资料</h3><p>试试「NARS」「认知」或清除条件。查找全部正文，请使用顶部全站搜索。</p><button @click="reset">清除筛选</button></div>
@@ -68,7 +83,7 @@ onUnmounted(() => window.removeEventListener('popstate', restore))
             <div class="entry-body"><p class="research-meta"><span>{{ entry.category }}</span><span>{{ entry.dateLabel }}</span></p>
               <h3><a :id="`news-${entry.id}`" :href="withBase(entry.path)" @click="remember">{{ entry.title }}</a></h3><p>{{ entry.summary }}</p>
               <div class="research-tags"><span v-for="tag in entry.tags" :key="tag">{{ tag }}</span></div>
-              <details class="research-evidence"><summary>来源与阅读路径 <span>{{ entry.sources.length }} 项依据</span></summary><div class="evidence-body"><p class="evidence-boundary">{{ entry.boundary }}</p><ul><li v-for="source in entry.sources" :key="source.url"><a :href="source.url" target="_blank" rel="noopener noreferrer">{{ source.label }} <span aria-hidden="true">↗</span><span class="sr-only">（新窗口）</span></a></li></ul><nav aria-label="相关知识"><a v-for="(related, index) in entry.related" :key="related.path" :id="`news-${entry.id}-related-${index}`" :href="withBase(related.path)" @click="remember">{{ related.label }}</a></nav></div></details>
+              <details class="research-evidence"><summary>来源与阅读路径 <span>{{ entry.sources.length }} 项依据</span></summary><div class="evidence-body"><p class="evidence-boundary">{{ entry.boundary }}</p><ul><li v-for="source in entry.sources" :key="source.url"><a :href="source.url" target="_blank" rel="noopener noreferrer">{{ source.label }} <span aria-hidden="true">↗</span><span class="visually-hidden">（新窗口）</span></a></li></ul><nav aria-label="相关知识"><a v-for="(related, index) in entry.related" :key="related.path" :id="`news-${entry.id}-related-${index}`" :href="withBase(related.path)" @click="remember">{{ related.label }}</a></nav></div></details>
             </div>
           </article>
         </section>

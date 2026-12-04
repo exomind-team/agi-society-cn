@@ -141,13 +141,19 @@ npm run serve        # 预览构建产物
 内容采用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 许可。代码采用 MIT 许可。
 
 
-## 先锋版人物与社区融合演示
+## 正式站与独立预览
 
-预览分支 `dot/dev-agi-society-cn-20261019` 包含人物、论文、会议报告反链与 `/community` 精简社区本地演示。社区仅保存本机草稿并可导出，不连接真实 Discourse、不提供账号或发帖服务。引用带条目、段落摘录和快照版本，讨论可返回来源；规则候选不等同已确认事实。
+`npm run build` 默认生成正式站，不打包预览徽章和本地讨论工具。显式设置 `VITEPRESS_PREVIEW=true` 才生成带标识的预览；该模式不打包正式 Giscus 组件，编辑链接可用 `VITEPRESS_EDIT_BRANCH` 指向对应开发分支。两种模式都在构建结束时校验实际产物。`/community` 在正式站只保留旧入口说明，讨论演示在独立预览里保存和导出本机草稿，不提供账号或发布。
+
+人物从 `/wiki/people/` 按组进入独页；分组以 `content/about/team.md` 原始名录为依据，独页沿用 `data/people-profiles.json`、`data/people-identities.json` 和原有署名、议程反链。旧三个人物入口及锚点保留作引用，不再单独出现在导航、站内搜索或知识地图。
+
+默认主题在 [vars.css](./.vitepress/theme/styles/vars.css) 维护：组件按纸面、正文、强调、来源等 `--site-*` 角色取色和字体，VitePress 的变量在同处映射。明暗模式继续由 VitePress 管理；新增视觉主题时只替换这些角色，不复制内容或导航。当前没有第二套主题或切换控件。
 
 构建完整离线 HTML：先执行 `VITEPRESS_PREVIEW=true VITEPRESS_BASE=/ npm run build`，再运行 `node scripts/offline/build.mjs`，结果位于 `delivery/offline/AGI-Wiki-完整离线预览.html`。Windows 可先在 PowerShell 设置 `$env:VITEPRESS_PREVIEW="true"; $env:VITEPRESS_BASE="/"` 后执行构建。外部视频和论文需联网；原始转写不进搜索和目录，但持有文件者可直接读取，不属于私密访问控制。
 
-详见 [社区演示规格](docs/specs/community-demo.md) 与 [人物关系规格](docs/specs/wiki-relations.md)。历史保留测试还需要对应旧 Git 对象／构建基线，不能把本地复跑通过误认为干净 clone 已自带全部历史夹具。
+对当前构建，运行 `npm run check:content-links` 和 `node --test tests/site-mode-gate.test.mjs tests/site-design.test.mjs`；须用与构建相同的 `VITEPRESS_BASE`，非默认输出可设置 `TEST_DIST`。本地静态预览可用 `npx vite preview --host 127.0.0.1 --port 4197`（根路径）并运行 `node tests/site-design.spec.mjs`；测试默认用 Edge，也接受 `CHROMIUM_PATH`。早期 `home-layout`、`home-news-retention` 等历史保留审计锁定当时的源码和构建产物，请在相应历史版本运行，不能替代当前站点的行为回归。
+
+详见 [社区演示规格](docs/specs/community-demo.md) 与 [人物关系规格](docs/specs/wiki-relations.md)。
 
 分块交付可运行 `python scripts/offline/package.py delivery/offline/AGI-Wiki-完整离线预览.html delivery/parts`。每块不超过 5,000,000 字节；生成的清单与 PowerShell/Python 合并脚本校验逐块与总 SHA256，保留原分块，不修改系统执行策略。
 

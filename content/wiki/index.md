@@ -1,14 +1,20 @@
 ---
+title: 知识百科
 order: 4
+sidebar: false
+aside: false
+outline: false
 ---
 
-# 维基百科
+# 知识百科 {#维基百科}
 
-AGI 领域的知识库，汇集 NARS 及其相关工程的实施细节与参考文档。
+从人物、论文、理论和项目进入协会知识库。想按主题逐层浏览，打开[[/learn/map|完整知识地图]]；地图覆盖理论、实现、应用、思想、会议及全站补充目录。
+
+[[/learn/map#完整目录|按主题查找]] · [[/wiki/people/index|人物目录]] · [[/wiki/papers/index|论文条目]]
 
 ## 人物与论文
 
-- [[wiki/people/index|人物独立页面]]：从人物查论文、会议报告和反向链接。
+- [[wiki/people/index|人物目录]]：按协会分组查姓名，从独页查论文、会议报告和来源。
 - [[wiki/papers/index|论文条目]]：查看书目、摘要和署名依据。
 
 ## NARS 工程实现
@@ -36,4 +42,7 @@ AGI 领域的知识库，汇集 NARS 及其相关工程的实施细节与参考�
 - [[wiki/thought_library/bingfengdecao|类脑智能意识系统]]
 - [[wiki/thought_library/identity_of_intelligence|智能同一观]]
 
-> 更多详细的维基内容正在整理中。
+## 理论与会议
+
+- [[/research/nars/theory/index|NARS 理论]]：从基本预设、非公理逻辑到认知架构与控制。
+- [[/conference/index|会议档案]]：按年查阅议程、报告与录像。

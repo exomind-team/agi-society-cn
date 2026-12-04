@@ -1,10 +1,15 @@
 ---
 comments: true
+archivedDirectory: true
+sidebarHide: true
+search: false
+prev: false
+next: false
 ---
 
 # 协会成员
 
-本页保留协会分组与原有介绍，不据此扩展成员身份。可从[人物索引](/wiki/people/)浏览已建档成员的独立页面；现职、经历与照片来源见[人物资料](/about/people)。
+本页保留协会原始分组和既有介绍，供核对来源及旧引用。请从[[/wiki/people/index|人物目录]]查找成员和独页；现职、经历与照片来源以各独页的核验说明为准。
 
 1. 创办人：[[#王培]]（[[../wiki/people/wang-pei|人物独页]]）、[[../wiki/people/hu-xiangen|胡祥恩]]
 2. 专家组：[[#徐英瑾]]（[[../wiki/people/xu-yingjin|人物独页]]）、[[#魏屹东]]（[[../wiki/people/wei-yidong|人物独页]]）、[[../wiki/people/sang-xinmin|桑新民]]、[[../wiki/people/wang-weijun|王伟军]]
@@ -138,6 +143,8 @@ comments: true
 （上述资料源自学术主页）
 
 ## [[/wiki/people/naziguli-slam|那孜古力·斯拉木]]([[/wiki/people/naziguli-slam|那迪]])
+
+<span id="那孜古力·斯拉木-那迪"></span>
 
 > 讲师、硕士生导师；西北民族大学人工智能学院、中国民族信息技术研究院。
 

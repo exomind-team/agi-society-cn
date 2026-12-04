@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import '../styles/community.css'
 import { ref, onMounted, watch, nextTick } from 'vue'
 import { useRoute, withBase } from 'vitepress'
 import markup from '../../community/template.html?raw'

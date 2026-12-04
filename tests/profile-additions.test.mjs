@@ -1,5 +1,6 @@
 import { beforeMentorWithdrawal, isWithdrawnRelation } from './fixtures/withdrawn-mentor-contract.mjs'
 import { withoutCnkiAuthorPage } from './fixtures/cnki-author-page-contract.mjs'
+import { isSiteNavigationMigration } from './fixtures/site-navigation-migrations.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import crypto from 'node:crypto'
@@ -46,14 +47,14 @@ const homeNewsSource=fs.readFileSync('.vitepress/theme/components/HomeNewsTeaser
 const homeSource=fs.readFileSync('content/index.md','utf8')
 const memberRosterSource=fs.readFileSync('content/about/team.md','utf8')
 for(const prior of contract.historicalRelations){
- if(isWithdrawnRelation(prior,now)) continue
+ if(isWithdrawnRelation(prior,now)||isSiteNavigationMigration(prior,now)) continue
  const migration=migratedHomeLinks.get(prior)
  if(migration==='about-contact-navigation'){assert.ok(navSource.includes("link: '/contact/'"),'The contact route remains in the About & Contact menu');continue}
  if(migration==='contact-page-resource-index'){assert.ok(contactSource.includes('documents_and_qq_group'),'The resource route remains under the contact index');continue}
  if(migration==='homepage-news-teaser-component'){assert.ok(homeNewsSource.includes("withBase('/news')"),'The all-news route moved to the homepage news teaser');continue}
  if(migration==='member-roster'){
   const id=JSON.parse(prior)[1].split('/').pop()
-  assert.ok(homeSource.includes('/contact/team'),'The homepage still exposes the consolidated member roster')
+  assert.ok(homeSource.includes('/wiki/people/index'),'The homepage exposes the canonical people directory')
   assert.ok(memberRosterSource.includes('../wiki/people/'+id+'|'),'The member roster retains the individual profile link: '+id)
   continue
  }
