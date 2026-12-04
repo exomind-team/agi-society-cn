@@ -11,20 +11,59 @@
 .review-actions{margin-top:12px;justify-content:flex-start}
 .review-status{flex:1 1 260px}
 .review-events{flex:1 1 100%;margin:4px 0 0;padding:10px 0 0 22px;border-top:1px solid #e9dfc8;color:var(--muted);font-size:12px;line-height:1.7}
+.review-message{margin-top:12px}
+.review-message label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+.review-message textarea{min-height:76px;height:auto;padding:10px 12px;font-size:14px;line-height:1.7}
+.review-message-hint{margin:6px 0 0;font-size:12px;color:var(--muted)}
+.review-message-view{margin-top:12px;padding:12px 16px;border:1px solid #d6c79f;border-radius:6px;background:#fffdf7;font-size:14px;line-height:1.8}
+.review-message-view h1,.review-message-view h2,.review-message-view h3{font-size:15px;margin:8px 0 4px}
+.review-message-view p{margin:4px 0}
+.review-message-view ul,.review-message-view ol{margin:4px 0;padding-left:22px}
+.autosave-state{font-size:12px;color:var(--muted);flex:1 1 auto;text-align:center}
+.diff-hunk{padding:6px 12px;background:#eef4f8;border-bottom:1px solid var(--line);font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#3f5f74}
+.diff-row{grid-template-columns:44px 44px 22px minmax(0,1fr)}
+.diff-line{padding:8px 4px;text-align:right;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#7f96a5;border-right:1px solid #0001;user-select:none}
+.diff-sign{padding:8px 0;text-align:center;font-family:ui-monospace,Consolas,monospace;font-size:13px;user-select:none}
+.diff-row.added .diff-sign{color:var(--add)}
+.diff-row.removed .diff-sign{color:var(--remove)}
+.diff-text{font-family:ui-monospace,Consolas,"Microsoft YaHei",monospace;font-size:14px}
+.reading h1,.reading h2,.reading h3,.reading h4{line-height:1.5;margin:1.2em 0 .5em}
+.reading h1{font-size:28px}.reading h2{font-size:23px}.reading h3{font-size:20px}.reading h4{font-size:18px}
+.reading p{margin:0 0 1em}
+.reading ul,.reading ol{margin:0 0 1em;padding-left:1.6em}
+.reading blockquote{margin:0 0 1em;padding:2px 0 2px 16px;border-left:3px solid var(--line);color:var(--muted)}
+.reading pre{background:var(--wash);padding:14px 16px;border-radius:6px;overflow:auto;white-space:pre-wrap}
+.reading code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;background:var(--wash);padding:1px 5px;border-radius:4px}
+.reading pre code{background:none;padding:0}
+.reading hr{border:0;border-top:1px solid var(--line);margin:1.6em 0}
+.reading a{color:var(--accent)}
+@media(max-width:760px){.diff-row{grid-template-columns:34px 34px 18px minmax(0,1fr)}}
 @media(max-width:760px){.review-simulation{margin:0 0 16px;padding:14px}.review-heading{align-items:stretch}.review-heading label{width:100%}.review-actions>*{flex:1 1 100%}}
+
+.account{max-width:520px;margin:0 auto;padding:48px 24px 64px}
+.account header{margin-bottom:28px}
+.account .muted{margin:6px 0 0;color:var(--muted);font-size:13px}
+.account form{display:grid;gap:8px;border:1px solid var(--line);border-radius:8px;padding:24px;background:var(--wash)}
+.account label{font-size:13px;font-weight:600;margin-top:8px}
+.account input{min-height:42px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:white;color:var(--ink)}
+.account .hint{font-size:12px;color:var(--muted);line-height:1.7;margin:8px 0 0}
+.account button{margin-top:16px;min-height:44px}
+.account .status{margin:12px 0 0;font-size:13px;color:var(--add)}
+.account .status.error{color:var(--remove)}
+.account .back{margin-top:24px;font-size:13px}
 </style></head><body data-demo="true">
 <a class="skip" href="#editor">跳到正文编辑</a>
 <header class="top"><a class="brand" href="#">AGI <span>Wiki</span></a><div class="workspace-title">内容工作台 <small>原型 0.1</small></div><span id="mode" class="mode">正在连接</span><button id="help" class="quiet" aria-label="查看使用说明">?</button></header>
 <div id="demo-banner" class="demo-banner" hidden>交互演示 · 修改只保留在当前页面，刷新会重置，不影响官网。</div>
 <div class="layout"><aside class="sidebar" aria-label="选择要编辑的内容"><h2>内容</h2><label class="search-label" for="search">查找页面</label><input id="search" type="search" placeholder="搜索标题" autocomplete="off"><nav id="pages" aria-label="页面列表"></nav><div class="sidebar-bottom"><button id="sync" class="quiet">对外同步状态</button></div></aside>
 <main><section class="document-head"><div><div class="breadcrumbs">官网内容 <span aria-hidden="true">/</span> 管理员编辑</div><h1 id="title">选择一个页面</h1><p id="state" class="state">载入内容后即可开始。</p></div><div class="actions"><button id="save" disabled>保存草稿</button><button id="publish" class="primary" disabled>确认正式版本…</button></div></section>
-<section id="review-simulation" class="review-simulation" aria-labelledby="review-heading" hidden><div class="review-heading"><div><h2 id="review-heading">审核流程演示</h2><p>本机单用户流程模拟 · 角色选择不做身份认证或权限保护</p></div><label for="review-role">当前模拟角色<select id="review-role"><option value="editor">编辑者（模拟）</option><option value="reviewer">审核者（模拟）</option></select></label></div><div class="review-actions"><p id="review-status" role="status" aria-live="polite">先保存草稿。</p><button id="review-submit" disabled>提交审核</button><button id="review-approve" class="primary" hidden disabled>批准此修订</button><button id="review-return" hidden disabled>退回修改…</button></div><ol id="review-events" class="review-events" aria-label="本机模拟审核记录"></ol></section>
+<section id="review-simulation" class="review-simulation" aria-labelledby="review-heading" hidden><div class="review-heading"><div><h2 id="review-heading">审核流程演示</h2><p>本机单用户流程模拟 · 角色选择不做身份认证或权限保护</p></div><label for="review-role">当前模拟角色<select id="review-role"><option value="editor">编辑者（模拟）</option><option value="reviewer">审核者（模拟）</option></select></label></div><div class="review-actions"><p id="review-status" role="status" aria-live="polite">先保存草稿。</p><button id="review-submit" disabled>提交审核</button><button id="review-approve" class="primary" hidden disabled>批准此修订</button><button id="review-return" hidden disabled>退回修改…</button></div><div id="review-message-box" class="review-message" hidden><label for="review-message">提交说明（可选，支持 Markdown）</label><textarea id="review-message" rows="3" maxlength="2000" placeholder="说明改了什么、为什么改、来源是什么"></textarea><p class="review-message-hint">这段说明只给审核者看，不写入正式正文。</p></div><div id="review-message-view" class="review-message-view" hidden aria-label="待审提交说明"></div><ol id="review-events" class="review-events" aria-label="本机模拟审核记录"></ol></section>
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
 <section id="conflict" class="conflict" role="alert" hidden><strong>请先核对服务器状态</strong><p>你的输入仍在编辑框中。先下载当前文字，再查看服务器最新版；比较后重新编辑和保存。</p><button id="download-local">下载当前文字</button><button id="reload">查看最新版…</button></section>
 <div class="viewbar" role="group" aria-label="内容视图"><button data-view="edit" aria-pressed="true">编辑正文</button><button data-view="changes" aria-pressed="false">查看变化 <span id="change-count"></span></button><button data-view="preview" aria-pressed="false">阅读预览</button><button id="history" class="history">历史版本</button></div>
-<section id="edit-panel"><label for="editor" class="sr-only">正文文字</label><textarea id="editor" placeholder="从左侧选择页面，开始编辑。" spellcheck="false" disabled></textarea><footer class="editor-foot"><span id="counts">0 字</span><span>Ctrl / ⌘ + S 保存草稿</span></footer><details class="format-help"><summary>文字格式与来源</summary><p>本轮编辑已有正文文字，不编辑网站组件或页面布局。保留原有标题、链接及来源；新增事实请附可靠来源。阅读预览按纯文本显示，不执行 HTML 或脚本。</p></details></section>
-<section id="changes-panel" hidden aria-label="修改前后对照"><p class="panel-caption">与正式内容比较。− 删除，+ 新增；未变化的首尾段落已收起。中间整段替换不代表每一行都发生改变。</p><div id="diff" class="diff"></div></section>
-<section id="preview-panel" hidden><p class="panel-caption">当前编辑内容的纯文本预览 · 未发布，不加载外部图片或脚本。</p><article id="preview" class="reading"></article></section>
+<section id="edit-panel"><label for="editor" class="sr-only">正文文字</label><textarea id="editor" placeholder="从左侧选择页面，开始编辑。" spellcheck="false" disabled></textarea><footer class="editor-foot"><span id="counts">0 字</span><span id="autosave-state" class="autosave-state" role="status" aria-live="polite"></span><span>Ctrl / ⌘ + S 保存草稿</span></footer><details class="format-help"><summary>Markdown 与来源</summary><p>可直接编辑标题、段落、列表、引用、代码块、链接、强调与水平分割线（---）。原始 HTML、Vue 模板、import/export 与页面顶部 frontmatter 需由维护者处理。阅读预览是安全子集渲染，不执行页面代码，也不等同于网站最终布局。</p></details></section>
+<section id="changes-panel" hidden aria-label="修改前后对照"><p class="panel-caption">与正式内容比较。Git 风格行级差异，显示上下文行；<code>@@ -旧行,行数 +新行,行数 @@</code> 为差异块头。</p><div id="diff" class="diff"></div></section>
+<section id="preview-panel" hidden><p class="panel-caption">当前编辑内容的 Markdown 安全预览 · 未发布；不执行 HTML、脚本或 Vue 组件，也不代表网站最终布局。</p><article id="preview" class="reading"></article></section>
 </main></div>
 <dialog id="dialog"><form method="dialog"><div class="dialog-head"><h2 id="dialog-title"></h2><button value="cancel" aria-label="关闭">×</button></div><div id="dialog-body"></div><div class="dialog-actions"><button value="cancel">返回</button><button id="dialog-confirm" value="confirm" class="primary" hidden>确认</button></div></form></dialog>
 <script>
@@ -36,21 +75,104 @@
   'use strict';
   const clone = x => JSON.parse(JSON.stringify(x));
 
-  // A deliberately simple block comparison. The UI discloses this is not a minimal line diff.
-  function changedLines(before, after) {
-    const a = before.split('\n'), b = after.split('\n');
-    let start = 0;
-    while (start < a.length && start < b.length && a[start] === b[start]) start++;
-    if (start === a.length && start === b.length) return [];
-    let endA = a.length, endB = b.length;
-    while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
-      endA--;
-      endB--;
+  // Longest-common-subsequence line diff with context hunks, similar to Git.
+  // Returns an array of hunks: {oldStart, newStart, rows:[{kind,line,text}]}.
+  function lineDiff(before, after, context = 3) {
+    const a = String(before ?? '').split('\n');
+    const b = String(after ?? '').split('\n');
+    const n = a.length, m = b.length;
+
+    // Trim common prefix/suffix to keep the DP table small for large pages.
+    let prefix = 0;
+    while (prefix < n && prefix < m && a[prefix] === b[prefix]) prefix++;
+    let suffix = 0;
+    while (suffix < n - prefix && suffix < m - prefix && a[n - 1 - suffix] === b[m - 1 - suffix]) suffix++;
+
+    const aMid = a.slice(prefix, n - suffix);
+    const bMid = b.slice(prefix, m - suffix);
+    const p = aMid.length, q = bMid.length;
+
+    // LCS DP over the changed middle only.
+    const dp = Array.from({length: p + 1}, () => new Uint32Array(q + 1));
+    for (let i = p - 1; i >= 0; i--) {
+      for (let j = q - 1; j >= 0; j--) {
+        dp[i][j] = aMid[i] === bMid[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
     }
-    return [
-      ...a.slice(start, endA).map((text, i) => ({kind: 'removed', line: start + i + 1, text})),
-      ...b.slice(start, endB).map((text, i) => ({kind: 'added', line: start + i + 1, text}))
+
+    const ops = [];
+    let i = 0, j = 0;
+    while (i < p && j < q) {
+      if (aMid[i] === bMid[j]) { ops.push({kind: 'context', text: aMid[i]}); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push({kind: 'removed', text: aMid[i]}); i++; }
+      else { ops.push({kind: 'added', text: bMid[j]}); j++; }
+    }
+    while (i < p) { ops.push({kind: 'removed', text: aMid[i]}); i++; }
+    while (j < q) { ops.push({kind: 'added', text: bMid[j]}); j++; }
+
+    // Re-add prefix/suffix as context so hunks can show surrounding lines.
+    const all = [
+      ...a.slice(0, prefix).map(text => ({kind: 'context', text})),
+      ...ops,
+      ...a.slice(n - suffix).map(text => ({kind: 'context', text}))
     ];
+
+    let oldLine = 1, newLine = 1;
+    for (const op of all) {
+      op.line = op.kind === 'added' ? newLine : oldLine;
+      op.oldLine = op.kind === 'added' ? null : oldLine;
+      op.newLine = op.kind === 'removed' ? null : newLine;
+      if (op.kind !== 'added') oldLine++;
+      if (op.kind !== 'removed') newLine++;
+    }
+
+    const changed = all.map((op, index) => op.kind === 'context' ? -1 : index).filter(index => index >= 0);
+    if (!changed.length) return [];
+
+    // Group changed lines into hunks with up to `context` lines around them.
+    const hunks = [];
+    let start = Math.max(0, changed[0] - context);
+    let end = Math.min(all.length, changed[0] + context + 1);
+    for (const index of changed.slice(1)) {
+      if (index - context <= end) end = Math.min(all.length, index + context + 1);
+      else {
+        hunks.push({rows: all.slice(start, end)});
+        start = Math.max(0, index - context);
+        end = Math.min(all.length, index + context + 1);
+      }
+    }
+    hunks.push({rows: all.slice(start, end)});
+
+    for (const hunk of hunks) {
+      const firstOld = hunk.rows.find(row => row.oldLine !== null)?.oldLine ?? oldLine;
+      const firstNew = hunk.rows.find(row => row.newLine !== null)?.newLine ?? newLine;
+      const oldCount = hunk.rows.filter(row => row.oldLine !== null).length;
+      const newCount = hunk.rows.filter(row => row.newLine !== null).length;
+      hunk.oldStart = firstOld;
+      hunk.newStart = firstNew;
+      hunk.oldCount = oldCount;
+      hunk.newCount = newCount;
+      hunk.header = `@@ -${firstOld},${oldCount} +${firstNew},${newCount} @@`;
+    }
+    return hunks;
+  }
+
+  function diffStats(hunks) {
+    let added = 0, removed = 0;
+    for (const hunk of hunks) for (const row of hunk.rows) {
+      if (row.kind === 'added') added++;
+      else if (row.kind === 'removed') removed++;
+    }
+    return {added, removed};
+  }
+
+  // Kept for tests and callers that only need flat changed rows.
+  function changedLines(before, after) {
+    const rows = [];
+    for (const hunk of lineDiff(before, after)) {
+      for (const row of hunk.rows) if (row.kind !== 'context') rows.push({kind: row.kind, line: row.line, text: row.text});
+    }
+    return rows;
   }
 
   function createHttpAdapter(fetcher = fetch) {
@@ -228,7 +350,165 @@
       }
     }
   }
-  return {changedLines, createHttpAdapter, createDemoAdapter, Session};
+  return {changedLines, lineDiff, diffStats, createHttpAdapter, createDemoAdapter, Session};
+});
+
+</script><script>
+// A small, dependency-free Markdown renderer for the editor preview.
+// It returns an AST (never HTML strings). The UI builds DOM with text nodes,
+// so untrusted content cannot execute scripts, Vue templates or raw HTML.
+//
+// Supported: ATX headings, paragraphs, unordered/ordered lists, blockquotes,
+// fenced code, thematic breaks, inline code, strong, emphasis, links.
+// Raw HTML is not supported and is shown as literal text.
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.EditorMarkdown = api;
+})(globalThis, function () {
+  'use strict';
+
+  const ALLOWED_SCHEME = /^(?:https?:|mailto:)/i;
+  const RELATIVE = /^(?:[/#]|\.{1,2}\/)/;
+
+  function isSafeHref(href) {
+    const value = String(href || '').trim();
+    if (!value) return false;
+    if (ALLOWED_SCHEME.test(value)) return true;
+    if (RELATIVE.test(value)) return true;
+    return !/^[a-z][a-z0-9+.-]*:/i.test(value);
+  }
+
+  function inline(text) {
+    const nodes = [];
+    let i = 0;
+    const src = String(text ?? '');
+    let buffer = '';
+    const flush = () => {
+      if (buffer) { nodes.push({type: 'text', value: buffer}); buffer = ''; }
+    };
+    while (i < src.length) {
+      const ch = src[i];
+      if (ch === '`') {
+        const end = src.indexOf('`', i + 1);
+        if (end > i) { flush(); nodes.push({type: 'code', value: src.slice(i + 1, end)}); i = end + 1; continue; }
+      }
+      if (ch === '[') {
+        const close = src.indexOf('](', i + 1);
+        const end = close >= 0 ? src.indexOf(')', close + 2) : -1;
+        if (close > i && end > close) {
+          const label = src.slice(i + 1, close);
+          const href = src.slice(close + 2, end);
+          flush();
+          nodes.push(isSafeHref(href)
+            ? {type: 'link', href: href.trim(), children: inline(label)}
+            : {type: 'text', value: src.slice(i, end + 1)});
+          i = end + 1;
+          continue;
+        }
+      }
+      if (ch === '*' && src[i + 1] === '*') {
+        const end = src.indexOf('**', i + 2);
+        if (end > i + 1) { flush(); nodes.push({type: 'strong', children: inline(src.slice(i + 2, end))}); i = end + 2; continue; }
+      }
+      if (ch === '*') {
+        const end = src.indexOf('*', i + 1);
+        if (end > i) { flush(); nodes.push({type: 'emphasis', children: inline(src.slice(i + 1, end))}); i = end + 1; continue; }
+      }
+      buffer += ch;
+      i++;
+    }
+    flush();
+    return nodes;
+  }
+
+  function render(markdown) {
+    const lines = String(markdown ?? '').replace(/\r\n?/g, '\n').split('\n');
+    const blocks = [];
+    let i = 0;
+
+    const isBlank = line => !line.trim();
+
+    while (i < lines.length) {
+      const line = lines[i];
+      if (isBlank(line)) { i++; continue; }
+
+      const fence = /^\s*(```|~~~)\s*([\w+-]*)\s*$/.exec(line);
+      if (fence) {
+        const marker = fence[1];
+        const lang = fence[2] || '';
+        i++;
+        const code = [];
+        while (i < lines.length && !new RegExp(`^\\s*${marker}\\s*$`).test(lines[i])) { code.push(lines[i]); i++; }
+        if (i < lines.length) i++;
+        blocks.push({type: 'codeblock', lang, value: code.join('\n')});
+        continue;
+      }
+
+      const heading = /^(#{1,6})\s+(.*)$/.exec(line);
+      if (heading) {
+        blocks.push({type: 'heading', level: heading[1].length, children: inline(heading[2])});
+        i++;
+        continue;
+      }
+
+      if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
+        blocks.push({type: 'hr'});
+        i++;
+        continue;
+      }
+
+      if (/^\s*>\s?/.test(line)) {
+        const quote = [];
+        while (i < lines.length && /^\s*>\s?/.test(lines[i])) { quote.push(lines[i].replace(/^\s*>\s?/, '')); i++; }
+        blocks.push({type: 'blockquote', children: render(quote.join('\n'))});
+        continue;
+      }
+
+      const listMatch = /^\s*([-*+]|\d+[.)])\s+(.*)$/.exec(line);
+      if (listMatch) {
+        const ordered = /^\d/.test(listMatch[1]);
+        const items = [];
+        while (i < lines.length) {
+          const m = /^\s*([-*+]|\d+[.)])\s+(.*)$/.exec(lines[i]);
+          if (!m || /^\d/.test(m[1]) !== ordered) break;
+          items.push({type: 'listitem', children: inline(m[2])});
+          i++;
+        }
+        blocks.push({type: 'list', ordered, items});
+        continue;
+      }
+
+      const paragraph = [];
+      while (i < lines.length && !isBlank(lines[i])
+        && !/^\s*(?:#{1,6}\s|>|```|~~~|[-*+]\s|\d+[.)]\s)/.test(lines[i])
+        && !/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(lines[i])) {
+        paragraph.push(lines[i]);
+        i++;
+      }
+      if (paragraph.length) blocks.push({type: 'paragraph', children: inline(paragraph.join('\n'))});
+    }
+    return blocks;
+  }
+
+  function plainText(blocks) {
+    const out = [];
+    const walk = nodes => nodes.forEach(node => {
+      if (node.type === 'text' || node.type === 'code') out.push(node.value);
+      else if (node.type === 'codeblock') out.push(node.value);
+      else if (node.children) walk(node.children);
+    });
+    for (const block of blocks) {
+      if (block.type === 'hr') out.push('———');
+      else if (block.type === 'list') block.items.forEach(item => walk(item.children));
+      else if (block.type === 'codeblock') out.push(block.value);
+      else if (block.children) walk(block.children);
+      out.push('\n');
+    }
+    return out.join('');
+  }
+
+  return {render, inline, isSafeHref, plainText};
 });
 
 </script><script>
@@ -238,6 +518,7 @@
   const $ = id => document.getElementById(id);
   const demo = document.body.dataset.demo === 'true';
   const C = EditorCore;
+  const MD = window.EditorMarkdown || (typeof EditorMarkdown !== 'undefined' ? EditorMarkdown : null);
   const adapter = demo ? C.createDemoAdapter() : C.createHttpAdapter();
   const session = new C.Session(adapter);
   let pages = [];
@@ -248,10 +529,22 @@
   let reviewWorkflow = false;
   let reviewRole = 'editor';
   let dialogAction = null;
+  let autosaveTimer = null;
+  let autosaveState = 'idle';
+  const AUTOSAVE_DELAY_MS = 1200;
+  const LOCAL_KEY = 'agi-admin-editor:autosave';
   const dialogForm = $('dialog').querySelector('form');
 
-  $('demo-banner').hidden = !demo;
+  $('demo-banner').hidden = true;
   $('mode').textContent = demo ? '离线交互演示' : '本机内容服务 · 非生产后台';
+
+  // Progressive disclosure: show the demo banner only on the first actual feature use.
+  let demoNoticeShown = false;
+  function revealDemoDisclosure() {
+    if (!demo || demoNoticeShown) return;
+    demoNoticeShown = true;
+    $('demo-banner').hidden = false;
+  }
 
   function notice(text, error = false) {
     $('notice').textContent = text;
@@ -307,7 +600,11 @@
       $('review-events').append(item);
     }
     $('review-submit').hidden = !reviewWorkflow || reviewRole !== 'editor';
-    $('review-submit').disabled = !draft || draft.stale || dirty || locked || reviewStatus === 'in-review' || reviewStatus === 'approved' || (reviewStatus === 'returned' && draft.reviewRevision === draft.draftRevision);
+    $('review-submit').disabled = !p || !draft && !dirty || draft?.stale || locked || reviewStatus === 'in-review' || reviewStatus === 'approved' || (reviewStatus === 'returned' && draft?.reviewRevision === draft?.draftRevision);
+    // Visible while editing; hidden only when a revision is already awaiting review.
+    $('review-message-box').hidden = !reviewWorkflow || reviewRole !== 'editor' || reviewStatus === 'in-review';    const showMessage = reviewWorkflow && reviewRole === 'reviewer' && draft?.reviewMessage;
+    $('review-message-view').hidden = !showMessage;
+    if (showMessage) renderMarkdown($('review-message-view'), draft.reviewMessage);
     const canDecide = reviewWorkflow && reviewRole === 'reviewer' && reviewStatus === 'in-review' && !draft?.stale;
     $('review-approve').hidden = !canDecide;
     $('review-return').hidden = !canDecide;
@@ -320,32 +617,99 @@
     $('counts').textContent = Array.from(session.text).length.toLocaleString() + ' 字';
     $('history').disabled = !p || operation;
     document.querySelectorAll('.page-button').forEach(b => b.disabled = operation);
-    const diff = p ? C.changedLines(p.content, session.text) : [];
-    $('change-count').textContent = diff.length ? String(diff.length) : '';
-    if (view === 'changes') renderDiff(diff);
-    if (view === 'preview') $('preview').textContent = session.text;
+    const hunks = p ? C.lineDiff(p.content, session.text) : [];
+    const stats = C.diffStats(hunks);
+    $('change-count').textContent = stats.added || stats.removed ? `+${stats.added} −${stats.removed}` : '';
+    if (view === 'changes') renderDiff(hunks);
+    if (view === 'preview') renderPreview(session.text);
+    $('autosave-state').textContent = readOnly ? ''
+      : autosaveState === 'pending' ? '自动保存待写入…'
+        : autosaveState === 'saving' ? '正在自动保存…'
+          : autosaveState === 'saved' ? '已自动保存'
+            : autosaveState === 'error' ? '自动保存失败，请手动保存'
+              : '';
   }
 
-  function renderDiff(rows) {
+  function buildInline(nodes, parent) {
+    for (const node of nodes) {
+      if (node.type === 'text') parent.append(document.createTextNode(node.value));
+      else if (node.type === 'code') {
+        const code = document.createElement('code');
+        code.textContent = node.value;
+        parent.append(code);
+      } else if (node.type === 'strong') {
+        const el = document.createElement('strong');
+        buildInline(node.children, el);
+        parent.append(el);
+      } else if (node.type === 'emphasis') {
+        const el = document.createElement('em');
+        buildInline(node.children, el);
+        parent.append(el);
+      } else if (node.type === 'link') {
+        if (!MD.isSafeHref(node.href)) { parent.append(document.createTextNode(node.href)); continue; }
+        const a = document.createElement('a');
+        a.href = node.href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        buildInline(node.children, a);
+        parent.append(a);
+      } else parent.append(document.createTextNode(String(node.value ?? '')));
+    }
+  }
+
+  function renderMarkdown(target, text) {
+    target.replaceChildren();
+    for (const block of MD.render(text)) {
+      let el;
+      if (block.type === 'heading') { el = document.createElement(`h${Math.min(6, Math.max(1, block.level))}`); buildInline(block.children, el); }
+      else if (block.type === 'paragraph') { el = document.createElement('p'); buildInline(block.children, el); }
+      else if (block.type === 'hr') el = document.createElement('hr');
+      else if (block.type === 'blockquote') { el = document.createElement('blockquote'); for (const child of block.children) { const p = document.createElement('p'); if (child.children) buildInline(child.children, p); else p.textContent = child.value ?? ''; el.append(p); } }
+      else if (block.type === 'codeblock') { el = document.createElement('pre'); const code = document.createElement('code'); code.textContent = block.value; el.append(code); }
+      else if (block.type === 'list') {
+        el = document.createElement(block.ordered ? 'ol' : 'ul');
+        for (const item of block.items) { const li = document.createElement('li'); buildInline(item.children, li); el.append(li); }
+      } else { el = document.createElement('p'); el.textContent = String(block.value ?? ''); }
+      target.append(el);
+    }
+  }
+
+  function renderPreview(text) {
+    renderMarkdown($('preview'), text);
+  }
+
+  function renderDiff(hunks) {
     $('diff').replaceChildren();
-    if (!rows.length) {
+    if (!hunks.length) {
       const p = document.createElement('p');
       p.className = 'empty';
       p.textContent = '与正式内容相同。';
       $('diff').append(p);
       return;
     }
-    for (const row of rows) {
-      const el = document.createElement('div');
-      el.className = 'diff-row ' + row.kind;
-      const label = document.createElement('span');
-      label.className = 'diff-label';
-      label.textContent = (row.kind === 'added' ? '+ 新增' : '− 删除') + ' ' + row.line;
-      const text = document.createElement('span');
-      text.className = 'diff-text';
-      text.textContent = row.text || ' ';
-      el.append(label, text);
-      $('diff').append(el);
+    for (const hunk of hunks) {
+      const header = document.createElement('div');
+      header.className = 'diff-hunk';
+      header.textContent = hunk.header;
+      $('diff').append(header);
+      for (const row of hunk.rows) {
+        const el = document.createElement('div');
+        el.className = 'diff-row ' + row.kind;
+        const oldNo = document.createElement('span');
+        oldNo.className = 'diff-line';
+        oldNo.textContent = row.oldLine ?? '';
+        const newNo = document.createElement('span');
+        newNo.className = 'diff-line';
+        newNo.textContent = row.newLine ?? '';
+        const sign = document.createElement('span');
+        sign.className = 'diff-sign';
+        sign.textContent = row.kind === 'added' ? '+' : row.kind === 'removed' ? '−' : ' ';
+        const text = document.createElement('span');
+        text.className = 'diff-text';
+        text.textContent = row.text || ' ';
+        el.append(oldNo, newNo, sign, text);
+        $('diff').append(el);
+      }
     }
   }
 
@@ -417,7 +781,9 @@
         $('editor').value = session.text;
         $('conflict').hidden = true;
         session.reconcileRequired = false;
+        autosaveState = 'idle';
         notice('');
+        restoreLocalDraft();
         renderPages();
       }
     });
@@ -437,19 +803,75 @@
   $('search').addEventListener('input', renderPages);
   $('editor').addEventListener('input', () => {
     session.text = $('editor').value;
+    saveLocalDraft();
+    scheduleAutosave();
     update();
   });
-  $('editor').addEventListener('compositionstart', () => composing = true);
-  $('editor').addEventListener('compositionend', () => composing = false);
+  $('editor').addEventListener('compositionstart', () => { composing = true; });
+  $('editor').addEventListener('compositionend', () => { composing = false; scheduleAutosave(); });
+
+  function saveLocalDraft() {
+    if (!session.page) return;
+    try {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify({
+        id: session.page.id, text: session.text, at: new Date().toISOString()
+      }));
+    } catch { /* storage may be unavailable; server autosave is separate */ }
+  }
+
+  function clearLocalDraft() {
+    try { localStorage.removeItem(LOCAL_KEY); } catch { /* ignore */ }
+  }
+
+  function restoreLocalDraft() {
+    if (!session.page) return;
+    try {
+      const raw = localStorage.getItem(LOCAL_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (saved?.id === session.page.id && typeof saved.text === 'string' && saved.text !== session.text) {
+        notice(`检测到本地未提交的修改（${new Date(saved.at).toLocaleString()}）。已恢复到编辑框；如不需要请撤销。`);
+        session.text = saved.text;
+        $('editor').value = saved.text;
+      }
+    } catch { /* ignore malformed local data */ }
+  }
+
+  function scheduleAutosave() {
+    if (demo || readOnly || !session.page || session.reconcileRequired) return;
+    clearTimeout(autosaveTimer);
+    autosaveState = 'pending';
+    update();
+    autosaveTimer = setTimeout(() => { autosave(); }, AUTOSAVE_DELAY_MS);
+  }
+
+  async function autosave() {
+    autosaveTimer = null;
+    if (demo || readOnly || !session.page || session.reconcileRequired) return;
+    if (!session.dirty || composing || operation) { autosaveState = 'idle'; update(); return; }
+    autosaveState = 'saving';
+    update();
+    try {
+      await session.save();
+      clearLocalDraft();
+      autosaveState = 'saved';
+    } catch (error) {
+      // Autosave must never show a destructive conflict dialog or overwrite input.
+      autosaveState = 'error';
+    }
+    update();
+  }
 
   async function save() {
     const stale = session.page?.draft?.stale === true;
     if ((!session.dirty && !stale) || !session.page || readOnly || session.reconcileRequired || composing) return;
+    revealDemoDisclosure();
     const write = () => run(async () => {
       await session.save();
       $('conflict').hidden = true;
       notice(demo ? '示例草稿已保存到当前页面内，刷新即重置。'
         : '草稿已保存到本机内容服务，未成为正式版本，也未对外同步。');
+      clearLocalDraft();
     });
     const reviewInvalidated = reviewWorkflow && ['in-review', 'approved'].includes(session.page?.draft?.reviewStatus);
     if (stale || reviewInvalidated) {
@@ -476,14 +898,26 @@
   });
 
   $('review-submit').onclick = () => {
-    if (!reviewWorkflow || reviewRole !== 'editor' || session.dirty || !session.page?.draft || operation || session.reconcileRequired || composing) return;
+    if (!reviewWorkflow || reviewRole !== 'editor' || !session.page || operation || session.reconcileRequired || composing) return;
+    revealDemoDisclosure();
+    clearTimeout(autosaveTimer);
     run(async () => {
+      // Persist the latest text first; otherwise a fresh edit would keep submit disabled.
+      if (session.dirty) await session.save();
+      if (!session.page?.draft) {
+        notice('请先保存草稿，再提交审核。', true);
+        return;
+      }
+      const message = $('review-message').value.trim();
       const id = session.page.id;
       await mutateThenRead(() => adapter.action('submitForReview', {
         id,
         expectedRevision: session.page.revision,
-        expectedDraftRevision: session.page.draft.draftRevision
+        expectedDraftRevision: session.page.draft.draftRevision,
+        message
       }), '已把当前草稿修订加入本机审核流程；这没有认证操作者身份。');
+      $('review-message').value = '';
+      clearLocalDraft();
     });
   };
 
@@ -552,6 +986,7 @@
 
   $('publish').onclick = () => {
     if (readOnly || session.reconcileRequired || composing) return;
+    revealDemoDisclosure();
     showDialog('确认成为正式版本？',
       demo ? '这只会更新演示内的正式内容，不会修改任何网站。'
         : '这会把已保存草稿写入服务器内容仓库的正式版本。本原型尚未连接网站构建和上线流程，也不会同步到公开托管平台。',
@@ -586,6 +1021,7 @@
     '载入最新版', () => load(session.page.id));
 
   $('sync').onclick = () => run(async () => {
+    revealDemoDisclosure();
     const data = await adapter.action('syncStatus');
     showDialog('对外同步', data.state === 'disabled'
       ? '尚未启用。' + (data.reason || '')

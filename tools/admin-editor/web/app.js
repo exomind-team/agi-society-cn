@@ -4,6 +4,7 @@
   const $ = id => document.getElementById(id);
   const demo = document.body.dataset.demo === 'true';
   const C = EditorCore;
+  const MD = window.EditorMarkdown || (typeof EditorMarkdown !== 'undefined' ? EditorMarkdown : null);
   const adapter = demo ? C.createDemoAdapter() : C.createHttpAdapter();
   const session = new C.Session(adapter);
   let pages = [];
@@ -14,10 +15,22 @@
   let reviewWorkflow = false;
   let reviewRole = 'editor';
   let dialogAction = null;
+  let autosaveTimer = null;
+  let autosaveState = 'idle';
+  const AUTOSAVE_DELAY_MS = 1200;
+  const LOCAL_KEY = 'agi-admin-editor:autosave';
   const dialogForm = $('dialog').querySelector('form');
 
-  $('demo-banner').hidden = !demo;
+  $('demo-banner').hidden = true;
   $('mode').textContent = demo ? '离线交互演示' : '本机内容服务 · 非生产后台';
+
+  // Progressive disclosure: show the demo banner only on the first actual feature use.
+  let demoNoticeShown = false;
+  function revealDemoDisclosure() {
+    if (!demo || demoNoticeShown) return;
+    demoNoticeShown = true;
+    $('demo-banner').hidden = false;
+  }
 
   function notice(text, error = false) {
     $('notice').textContent = text;
@@ -73,7 +86,11 @@
       $('review-events').append(item);
     }
     $('review-submit').hidden = !reviewWorkflow || reviewRole !== 'editor';
-    $('review-submit').disabled = !draft || draft.stale || dirty || locked || reviewStatus === 'in-review' || reviewStatus === 'approved' || (reviewStatus === 'returned' && draft.reviewRevision === draft.draftRevision);
+    $('review-submit').disabled = !p || !draft && !dirty || draft?.stale || locked || reviewStatus === 'in-review' || reviewStatus === 'approved' || (reviewStatus === 'returned' && draft?.reviewRevision === draft?.draftRevision);
+    // Visible while editing; hidden only when a revision is already awaiting review.
+    $('review-message-box').hidden = !reviewWorkflow || reviewRole !== 'editor' || reviewStatus === 'in-review';    const showMessage = reviewWorkflow && reviewRole === 'reviewer' && draft?.reviewMessage;
+    $('review-message-view').hidden = !showMessage;
+    if (showMessage) renderMarkdown($('review-message-view'), draft.reviewMessage);
     const canDecide = reviewWorkflow && reviewRole === 'reviewer' && reviewStatus === 'in-review' && !draft?.stale;
     $('review-approve').hidden = !canDecide;
     $('review-return').hidden = !canDecide;
@@ -86,32 +103,99 @@
     $('counts').textContent = Array.from(session.text).length.toLocaleString() + ' 字';
     $('history').disabled = !p || operation;
     document.querySelectorAll('.page-button').forEach(b => b.disabled = operation);
-    const diff = p ? C.changedLines(p.content, session.text) : [];
-    $('change-count').textContent = diff.length ? String(diff.length) : '';
-    if (view === 'changes') renderDiff(diff);
-    if (view === 'preview') $('preview').textContent = session.text;
+    const hunks = p ? C.lineDiff(p.content, session.text) : [];
+    const stats = C.diffStats(hunks);
+    $('change-count').textContent = stats.added || stats.removed ? `+${stats.added} −${stats.removed}` : '';
+    if (view === 'changes') renderDiff(hunks);
+    if (view === 'preview') renderPreview(session.text);
+    $('autosave-state').textContent = readOnly ? ''
+      : autosaveState === 'pending' ? '自动保存待写入…'
+        : autosaveState === 'saving' ? '正在自动保存…'
+          : autosaveState === 'saved' ? '已自动保存'
+            : autosaveState === 'error' ? '自动保存失败，请手动保存'
+              : '';
   }
 
-  function renderDiff(rows) {
+  function buildInline(nodes, parent) {
+    for (const node of nodes) {
+      if (node.type === 'text') parent.append(document.createTextNode(node.value));
+      else if (node.type === 'code') {
+        const code = document.createElement('code');
+        code.textContent = node.value;
+        parent.append(code);
+      } else if (node.type === 'strong') {
+        const el = document.createElement('strong');
+        buildInline(node.children, el);
+        parent.append(el);
+      } else if (node.type === 'emphasis') {
+        const el = document.createElement('em');
+        buildInline(node.children, el);
+        parent.append(el);
+      } else if (node.type === 'link') {
+        if (!MD.isSafeHref(node.href)) { parent.append(document.createTextNode(node.href)); continue; }
+        const a = document.createElement('a');
+        a.href = node.href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        buildInline(node.children, a);
+        parent.append(a);
+      } else parent.append(document.createTextNode(String(node.value ?? '')));
+    }
+  }
+
+  function renderMarkdown(target, text) {
+    target.replaceChildren();
+    for (const block of MD.render(text)) {
+      let el;
+      if (block.type === 'heading') { el = document.createElement(`h${Math.min(6, Math.max(1, block.level))}`); buildInline(block.children, el); }
+      else if (block.type === 'paragraph') { el = document.createElement('p'); buildInline(block.children, el); }
+      else if (block.type === 'hr') el = document.createElement('hr');
+      else if (block.type === 'blockquote') { el = document.createElement('blockquote'); for (const child of block.children) { const p = document.createElement('p'); if (child.children) buildInline(child.children, p); else p.textContent = child.value ?? ''; el.append(p); } }
+      else if (block.type === 'codeblock') { el = document.createElement('pre'); const code = document.createElement('code'); code.textContent = block.value; el.append(code); }
+      else if (block.type === 'list') {
+        el = document.createElement(block.ordered ? 'ol' : 'ul');
+        for (const item of block.items) { const li = document.createElement('li'); buildInline(item.children, li); el.append(li); }
+      } else { el = document.createElement('p'); el.textContent = String(block.value ?? ''); }
+      target.append(el);
+    }
+  }
+
+  function renderPreview(text) {
+    renderMarkdown($('preview'), text);
+  }
+
+  function renderDiff(hunks) {
     $('diff').replaceChildren();
-    if (!rows.length) {
+    if (!hunks.length) {
       const p = document.createElement('p');
       p.className = 'empty';
       p.textContent = '与正式内容相同。';
       $('diff').append(p);
       return;
     }
-    for (const row of rows) {
-      const el = document.createElement('div');
-      el.className = 'diff-row ' + row.kind;
-      const label = document.createElement('span');
-      label.className = 'diff-label';
-      label.textContent = (row.kind === 'added' ? '+ 新增' : '− 删除') + ' ' + row.line;
-      const text = document.createElement('span');
-      text.className = 'diff-text';
-      text.textContent = row.text || ' ';
-      el.append(label, text);
-      $('diff').append(el);
+    for (const hunk of hunks) {
+      const header = document.createElement('div');
+      header.className = 'diff-hunk';
+      header.textContent = hunk.header;
+      $('diff').append(header);
+      for (const row of hunk.rows) {
+        const el = document.createElement('div');
+        el.className = 'diff-row ' + row.kind;
+        const oldNo = document.createElement('span');
+        oldNo.className = 'diff-line';
+        oldNo.textContent = row.oldLine ?? '';
+        const newNo = document.createElement('span');
+        newNo.className = 'diff-line';
+        newNo.textContent = row.newLine ?? '';
+        const sign = document.createElement('span');
+        sign.className = 'diff-sign';
+        sign.textContent = row.kind === 'added' ? '+' : row.kind === 'removed' ? '−' : ' ';
+        const text = document.createElement('span');
+        text.className = 'diff-text';
+        text.textContent = row.text || ' ';
+        el.append(oldNo, newNo, sign, text);
+        $('diff').append(el);
+      }
     }
   }
 
@@ -183,7 +267,9 @@
         $('editor').value = session.text;
         $('conflict').hidden = true;
         session.reconcileRequired = false;
+        autosaveState = 'idle';
         notice('');
+        restoreLocalDraft();
         renderPages();
       }
     });
@@ -203,19 +289,75 @@
   $('search').addEventListener('input', renderPages);
   $('editor').addEventListener('input', () => {
     session.text = $('editor').value;
+    saveLocalDraft();
+    scheduleAutosave();
     update();
   });
-  $('editor').addEventListener('compositionstart', () => composing = true);
-  $('editor').addEventListener('compositionend', () => composing = false);
+  $('editor').addEventListener('compositionstart', () => { composing = true; });
+  $('editor').addEventListener('compositionend', () => { composing = false; scheduleAutosave(); });
+
+  function saveLocalDraft() {
+    if (!session.page) return;
+    try {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify({
+        id: session.page.id, text: session.text, at: new Date().toISOString()
+      }));
+    } catch { /* storage may be unavailable; server autosave is separate */ }
+  }
+
+  function clearLocalDraft() {
+    try { localStorage.removeItem(LOCAL_KEY); } catch { /* ignore */ }
+  }
+
+  function restoreLocalDraft() {
+    if (!session.page) return;
+    try {
+      const raw = localStorage.getItem(LOCAL_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (saved?.id === session.page.id && typeof saved.text === 'string' && saved.text !== session.text) {
+        notice(`检测到本地未提交的修改（${new Date(saved.at).toLocaleString()}）。已恢复到编辑框；如不需要请撤销。`);
+        session.text = saved.text;
+        $('editor').value = saved.text;
+      }
+    } catch { /* ignore malformed local data */ }
+  }
+
+  function scheduleAutosave() {
+    if (demo || readOnly || !session.page || session.reconcileRequired) return;
+    clearTimeout(autosaveTimer);
+    autosaveState = 'pending';
+    update();
+    autosaveTimer = setTimeout(() => { autosave(); }, AUTOSAVE_DELAY_MS);
+  }
+
+  async function autosave() {
+    autosaveTimer = null;
+    if (demo || readOnly || !session.page || session.reconcileRequired) return;
+    if (!session.dirty || composing || operation) { autosaveState = 'idle'; update(); return; }
+    autosaveState = 'saving';
+    update();
+    try {
+      await session.save();
+      clearLocalDraft();
+      autosaveState = 'saved';
+    } catch (error) {
+      // Autosave must never show a destructive conflict dialog or overwrite input.
+      autosaveState = 'error';
+    }
+    update();
+  }
 
   async function save() {
     const stale = session.page?.draft?.stale === true;
     if ((!session.dirty && !stale) || !session.page || readOnly || session.reconcileRequired || composing) return;
+    revealDemoDisclosure();
     const write = () => run(async () => {
       await session.save();
       $('conflict').hidden = true;
       notice(demo ? '示例草稿已保存到当前页面内，刷新即重置。'
         : '草稿已保存到本机内容服务，未成为正式版本，也未对外同步。');
+      clearLocalDraft();
     });
     const reviewInvalidated = reviewWorkflow && ['in-review', 'approved'].includes(session.page?.draft?.reviewStatus);
     if (stale || reviewInvalidated) {
@@ -242,14 +384,26 @@
   });
 
   $('review-submit').onclick = () => {
-    if (!reviewWorkflow || reviewRole !== 'editor' || session.dirty || !session.page?.draft || operation || session.reconcileRequired || composing) return;
+    if (!reviewWorkflow || reviewRole !== 'editor' || !session.page || operation || session.reconcileRequired || composing) return;
+    revealDemoDisclosure();
+    clearTimeout(autosaveTimer);
     run(async () => {
+      // Persist the latest text first; otherwise a fresh edit would keep submit disabled.
+      if (session.dirty) await session.save();
+      if (!session.page?.draft) {
+        notice('请先保存草稿，再提交审核。', true);
+        return;
+      }
+      const message = $('review-message').value.trim();
       const id = session.page.id;
       await mutateThenRead(() => adapter.action('submitForReview', {
         id,
         expectedRevision: session.page.revision,
-        expectedDraftRevision: session.page.draft.draftRevision
+        expectedDraftRevision: session.page.draft.draftRevision,
+        message
       }), '已把当前草稿修订加入本机审核流程；这没有认证操作者身份。');
+      $('review-message').value = '';
+      clearLocalDraft();
     });
   };
 
@@ -318,6 +472,7 @@
 
   $('publish').onclick = () => {
     if (readOnly || session.reconcileRequired || composing) return;
+    revealDemoDisclosure();
     showDialog('确认成为正式版本？',
       demo ? '这只会更新演示内的正式内容，不会修改任何网站。'
         : '这会把已保存草稿写入服务器内容仓库的正式版本。本原型尚未连接网站构建和上线流程，也不会同步到公开托管平台。',
@@ -352,6 +507,7 @@
     '载入最新版', () => load(session.page.id));
 
   $('sync').onclick = () => run(async () => {
+    revealDemoDisclosure();
     const data = await adapter.action('syncStatus');
     showDialog('对外同步', data.state === 'disabled'
       ? '尚未启用。' + (data.reason || '')

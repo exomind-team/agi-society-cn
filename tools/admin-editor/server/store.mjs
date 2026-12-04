@@ -1,4 +1,5 @@
 import { validatePlainText, extractTextBlock, replaceTextBlock } from "./text-block.mjs";
+import { validateEditableMarkdown } from "./content-policy.mjs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -95,8 +96,8 @@ class ContentStore {
     if (typeof id !== "string" || !/^content\/(?:[a-zA-Z0-9_-]+\/)+[a-zA-Z0-9_-]+\.md$/.test(id)) fail("INVALID_PAGE", "页面不在允许编辑的目录中。");
   }
   validateContent(content) {
-    if (typeof content !== "string" || content.includes("\0")) fail("INVALID_CONTENT", "需要有效文字内容。");
-    if (/<|>|\{\{|\}\}|^\s*(?:import|export)\s|^---\s*$/m.test(content)) fail("UNSAFE_CONTENT", "本阶段仅开放文字及基础 Markdown；HTML、脚本、Vue 表达式及页面配置需由维护者处理。");
+    const problem = validateEditableMarkdown(content);
+    if (problem) fail("UNSAFE_CONTENT", problem);
   }
   async allowed(id) {
     this.validateId(id);
@@ -200,7 +201,7 @@ class ContentStore {
       return draft;
     });
   }
-  async submitForReview({ id, expectedRevision, expectedDraftRevision }) {
+  async submitForReview({ id, expectedRevision, expectedDraftRevision, message = "" }) {
     if (!this.reviewWorkflow) fail("REVIEW_DISABLED", "当前服务未启用本机审核流程演示。", 404);
     return this.lock(async () => {
       await this.allowed(id);
@@ -211,17 +212,21 @@ class ContentStore {
       if (draft.reviewStatus === "in-review") fail("REVIEW_PENDING", "该草稿已在待审核状态。", 409);
       if (draft.reviewStatus === "approved") fail("REVIEW_ALREADY_APPROVED", "该草稿修订已批准，请先保存新修订再重新提交。", 409);
       if (draft.reviewStatus === "returned" && draft.reviewRevision === draft.draftRevision) fail("REVIEW_UNCHANGED", "退回后的草稿尚未修改，请先保存新修订。", 409);
+      const cleanMessage = typeof message === "string" ? message.trim() : "";
+      if (cleanMessage.length > 2000) fail("REVIEW_MESSAGE_TOO_LONG", "提交说明最多 2000 个字符。");
       const at = (new Date()).toISOString();
       draft.reviewStatus = "in-review";
       draft.reviewRevision = draft.draftRevision;
       draft.reviewRequestedAt = at;
+      draft.reviewMessage = cleanMessage;
       draft.reviewDecidedAt = null;
       draft.reviewReason = null;
       draft.reviewEvents = [...(Array.isArray(draft.reviewEvents) ? draft.reviewEvents : []), {
         action: "submitted",
         draftRevision: draft.draftRevision,
         at,
-        actor: "本机流程模拟（未认证）"
+        actor: "本机流程模拟（未认证）",
+        message: cleanMessage
       }].slice(-100);
       await this.atomic(this.draftPath(id), JSON.stringify(draft));
       return draft;

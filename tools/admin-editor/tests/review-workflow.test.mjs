@@ -128,6 +128,34 @@ test('stale published revision cannot be approved in the review workflow', async
   assert.equal((await store.draft(id)).reviewStatus, 'in-review');
 });
 
+test('review submission stores a bounded Markdown message for the reviewer', async t => {
+  const store = await fixture(t);
+  const initial = store.head();
+  const draft = await save(store, 'Candidate with message.\n');
+  const submitted = await store.submitForReview({
+    id,
+    expectedRevision: initial,
+    expectedDraftRevision: draft.draftRevision,
+    message: '**改动**：补充来源\n\n- 来源一\n- 来源二'
+  });
+  assert.equal(submitted.reviewMessage, '**改动**：补充来源\n\n- 来源一\n- 来源二');
+  const reopened = new ContentStore(store.root, { reviewWorkflow: true });
+  assert.equal((await reopened.read({ id })).draft.reviewMessage, submitted.reviewMessage);
+  await store.decideReview({
+    id,
+    expectedDraftRevision: draft.draftRevision,
+    decision: 'return',
+    reason: '请再核对来源。'
+  });
+  const revised = await save(store, 'Candidate with a revised message.\n', draft.draftRevision);
+  await assert.rejects(store.submitForReview({
+    id,
+    expectedRevision: initial,
+    expectedDraftRevision: revised.draftRevision,
+    message: 'x'.repeat(2001)
+  }), { code: 'REVIEW_MESSAGE_TOO_LONG' });
+});
+
 test('review actions are unavailable in the standard single-user prototype', async t => {
   const store = await fixture(t, false);
   const current = await store.read({ id });

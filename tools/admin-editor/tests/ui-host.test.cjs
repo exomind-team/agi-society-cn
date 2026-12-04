@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const Core = require('../web/core.js');
+const Markdown = require('../web/markdown.js');
 
 class Element {
   constructor(id = '') {
@@ -30,10 +31,18 @@ class Element {
   close(value = '') { this.returnValue = value; this.open = false; }
   click() { if (!this.disabled) return this.onclick?.(); }
 }
+function memoryStorage() {
+  const map = new Map();
+  return {
+    getItem: key => map.has(key) ? map.get(key) : null,
+    setItem: (key, value) => map.set(key, String(value)),
+    removeItem: key => map.delete(key)
+  };
+}
 const settle = async () => {
   for (let n = 0; n < 5; n++) await new Promise(resolve => setImmediate(resolve));
 };
-async function host({readOnly = false, afterMutationReadFails = false} = {}) {
+async function host({readOnly = false, afterMutationReadFails = false, reviewWorkflow = false} = {}) {
   const adapter = Core.createDemoAdapter();
   let failedRead = false, mutations = 0;
   const nodes = new Map();
@@ -49,7 +58,8 @@ async function host({readOnly = false, afterMutationReadFails = false} = {}) {
   const document = {
     body: {dataset: {}},
     getElementById: node,
-    createElement: () => new Element(),
+    createElement: tag => new Element(tag),
+    createTextNode: text => Object.assign(new Element('#text'), {nodeType: 3, textContent: text}),
     querySelectorAll: selector => selector === '[data-view]' ? tabs : node('pages').children,
     addEventListener(name, fn) { this[name] = fn; }
   };
@@ -60,7 +70,9 @@ async function host({readOnly = false, afterMutationReadFails = false} = {}) {
   const fetch = async (url, options) => {
     try {
       if (url === '/api/pages') {
-        return {ok: true, json: async () => ({...await adapter.list(), capabilities: {readOnly}})};
+        return {ok: true, json: async () => ({...await adapter.list(), capabilities: {
+          readOnly, reviewWorkflow: reviewWorkflow ? 'local-simulation' : false
+        }})};
       }
       const {action, ...args} = JSON.parse(options.body);
       if (action === 'read' && failedRead) throw new Error('lost refresh');
@@ -76,9 +88,10 @@ async function host({readOnly = false, afterMutationReadFails = false} = {}) {
     }
   };
   const context = {
-    document, window: {addEventListener() {}}, EditorCore: Core,
-    Blob, URL, setTimeout, fetch
+    document, window: {addEventListener() {}}, EditorCore: Core, EditorMarkdown: Markdown,
+    Blob, URL, setTimeout, clearTimeout, localStorage: memoryStorage(), fetch
   };
+  context.window.EditorMarkdown = Markdown;
   // Ensure adapter closes over this injected transport, not Node's global fetch.
   context.EditorCore = {...Core, createHttpAdapter: () => Core.createHttpAdapter(fetch)};
   vm.runInNewContext(fs.readFileSync('web/app.js', 'utf8'), context);
@@ -122,8 +135,12 @@ test('confirm submit commits even when the host emits no dialog close event', as
   assert.equal(h.node('publish').disabled, true);
 });
 
-test('editor help contains the teacher and mentor title rule', async () => {
-  const h = await host();
+test('review message box is visible while editing', async () => {
+  const h = await host({reviewWorkflow: true});
+  assert.equal(h.node('review-message-box').hidden, false);
+});
+
+test('editor help contains the teacher and mentor title rule', async () => {  const h = await host();
   await h.node('help').click();
   const help = h.node('dialog-body').children.map(child => child.textContent).join(' ');
   assert.match(help, /不得用面向学生\/下级的称谓称呼教师、导师/);
@@ -157,11 +174,17 @@ test('actual app composition click save is ignored, normal save works afterwards
   assert.match(h.node('state').textContent, /草稿已保存/);
 });
 
-test('actual app preview treats potentially executable strings as plain text', async () => {
+test('actual app preview treats potentially executable strings as literal text', async () => {
   const h = await host();
   const text = '<img src=x onerror=alert(1)>{{danger}}';
   await h.input(text);
   h.tabs[2].click();
-  assert.equal(h.node('preview').textContent, text);
-  assert.equal(h.node('preview').children.length, 0);
+  const preview = h.node('preview');
+  // Markdown renders one paragraph, but raw HTML/Vue remains text nodes only.
+  assert.equal(preview.children.length, 1);
+  const paragraph = preview.children[0];
+  assert.equal(paragraph.children.every(child => child.nodeType === 3 || !child.tagName), true);
+  const rendered = paragraph.children.map(child => child.textContent).join('');
+  assert.equal(rendered, text);
+  assert.equal(paragraph.children.some(child => child.tagName === 'img'), false);
 });

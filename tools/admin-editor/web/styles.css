@@ -11,4 +11,43 @@
 .review-actions{margin-top:12px;justify-content:flex-start}
 .review-status{flex:1 1 260px}
 .review-events{flex:1 1 100%;margin:4px 0 0;padding:10px 0 0 22px;border-top:1px solid #e9dfc8;color:var(--muted);font-size:12px;line-height:1.7}
+.review-message{margin-top:12px}
+.review-message label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+.review-message textarea{min-height:76px;height:auto;padding:10px 12px;font-size:14px;line-height:1.7}
+.review-message-hint{margin:6px 0 0;font-size:12px;color:var(--muted)}
+.review-message-view{margin-top:12px;padding:12px 16px;border:1px solid #d6c79f;border-radius:6px;background:#fffdf7;font-size:14px;line-height:1.8}
+.review-message-view h1,.review-message-view h2,.review-message-view h3{font-size:15px;margin:8px 0 4px}
+.review-message-view p{margin:4px 0}
+.review-message-view ul,.review-message-view ol{margin:4px 0;padding-left:22px}
+.autosave-state{font-size:12px;color:var(--muted);flex:1 1 auto;text-align:center}
+.diff-hunk{padding:6px 12px;background:#eef4f8;border-bottom:1px solid var(--line);font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#3f5f74}
+.diff-row{grid-template-columns:44px 44px 22px minmax(0,1fr)}
+.diff-line{padding:8px 4px;text-align:right;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#7f96a5;border-right:1px solid #0001;user-select:none}
+.diff-sign{padding:8px 0;text-align:center;font-family:ui-monospace,Consolas,monospace;font-size:13px;user-select:none}
+.diff-row.added .diff-sign{color:var(--add)}
+.diff-row.removed .diff-sign{color:var(--remove)}
+.diff-text{font-family:ui-monospace,Consolas,"Microsoft YaHei",monospace;font-size:14px}
+.reading h1,.reading h2,.reading h3,.reading h4{line-height:1.5;margin:1.2em 0 .5em}
+.reading h1{font-size:28px}.reading h2{font-size:23px}.reading h3{font-size:20px}.reading h4{font-size:18px}
+.reading p{margin:0 0 1em}
+.reading ul,.reading ol{margin:0 0 1em;padding-left:1.6em}
+.reading blockquote{margin:0 0 1em;padding:2px 0 2px 16px;border-left:3px solid var(--line);color:var(--muted)}
+.reading pre{background:var(--wash);padding:14px 16px;border-radius:6px;overflow:auto;white-space:pre-wrap}
+.reading code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;background:var(--wash);padding:1px 5px;border-radius:4px}
+.reading pre code{background:none;padding:0}
+.reading hr{border:0;border-top:1px solid var(--line);margin:1.6em 0}
+.reading a{color:var(--accent)}
+@media(max-width:760px){.diff-row{grid-template-columns:34px 34px 18px minmax(0,1fr)}}
 @media(max-width:760px){.review-simulation{margin:0 0 16px;padding:14px}.review-heading{align-items:stretch}.review-heading label{width:100%}.review-actions>*{flex:1 1 100%}}
+
+.account{max-width:520px;margin:0 auto;padding:48px 24px 64px}
+.account header{margin-bottom:28px}
+.account .muted{margin:6px 0 0;color:var(--muted);font-size:13px}
+.account form{display:grid;gap:8px;border:1px solid var(--line);border-radius:8px;padding:24px;background:var(--wash)}
+.account label{font-size:13px;font-weight:600;margin-top:8px}
+.account input{min-height:42px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:white;color:var(--ink)}
+.account .hint{font-size:12px;color:var(--muted);line-height:1.7;margin:8px 0 0}
+.account button{margin-top:16px;min-height:44px}
+.account .status{margin:12px 0 0;font-size:13px;color:var(--add)}
+.account .status.error{color:var(--remove)}
+.account .back{margin-top:24px;font-size:13px}

@@ -6,21 +6,104 @@
   'use strict';
   const clone = x => JSON.parse(JSON.stringify(x));
 
-  // A deliberately simple block comparison. The UI discloses this is not a minimal line diff.
-  function changedLines(before, after) {
-    const a = before.split('\n'), b = after.split('\n');
-    let start = 0;
-    while (start < a.length && start < b.length && a[start] === b[start]) start++;
-    if (start === a.length && start === b.length) return [];
-    let endA = a.length, endB = b.length;
-    while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
-      endA--;
-      endB--;
+  // Longest-common-subsequence line diff with context hunks, similar to Git.
+  // Returns an array of hunks: {oldStart, newStart, rows:[{kind,line,text}]}.
+  function lineDiff(before, after, context = 3) {
+    const a = String(before ?? '').split('\n');
+    const b = String(after ?? '').split('\n');
+    const n = a.length, m = b.length;
+
+    // Trim common prefix/suffix to keep the DP table small for large pages.
+    let prefix = 0;
+    while (prefix < n && prefix < m && a[prefix] === b[prefix]) prefix++;
+    let suffix = 0;
+    while (suffix < n - prefix && suffix < m - prefix && a[n - 1 - suffix] === b[m - 1 - suffix]) suffix++;
+
+    const aMid = a.slice(prefix, n - suffix);
+    const bMid = b.slice(prefix, m - suffix);
+    const p = aMid.length, q = bMid.length;
+
+    // LCS DP over the changed middle only.
+    const dp = Array.from({length: p + 1}, () => new Uint32Array(q + 1));
+    for (let i = p - 1; i >= 0; i--) {
+      for (let j = q - 1; j >= 0; j--) {
+        dp[i][j] = aMid[i] === bMid[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
     }
-    return [
-      ...a.slice(start, endA).map((text, i) => ({kind: 'removed', line: start + i + 1, text})),
-      ...b.slice(start, endB).map((text, i) => ({kind: 'added', line: start + i + 1, text}))
+
+    const ops = [];
+    let i = 0, j = 0;
+    while (i < p && j < q) {
+      if (aMid[i] === bMid[j]) { ops.push({kind: 'context', text: aMid[i]}); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push({kind: 'removed', text: aMid[i]}); i++; }
+      else { ops.push({kind: 'added', text: bMid[j]}); j++; }
+    }
+    while (i < p) { ops.push({kind: 'removed', text: aMid[i]}); i++; }
+    while (j < q) { ops.push({kind: 'added', text: bMid[j]}); j++; }
+
+    // Re-add prefix/suffix as context so hunks can show surrounding lines.
+    const all = [
+      ...a.slice(0, prefix).map(text => ({kind: 'context', text})),
+      ...ops,
+      ...a.slice(n - suffix).map(text => ({kind: 'context', text}))
     ];
+
+    let oldLine = 1, newLine = 1;
+    for (const op of all) {
+      op.line = op.kind === 'added' ? newLine : oldLine;
+      op.oldLine = op.kind === 'added' ? null : oldLine;
+      op.newLine = op.kind === 'removed' ? null : newLine;
+      if (op.kind !== 'added') oldLine++;
+      if (op.kind !== 'removed') newLine++;
+    }
+
+    const changed = all.map((op, index) => op.kind === 'context' ? -1 : index).filter(index => index >= 0);
+    if (!changed.length) return [];
+
+    // Group changed lines into hunks with up to `context` lines around them.
+    const hunks = [];
+    let start = Math.max(0, changed[0] - context);
+    let end = Math.min(all.length, changed[0] + context + 1);
+    for (const index of changed.slice(1)) {
+      if (index - context <= end) end = Math.min(all.length, index + context + 1);
+      else {
+        hunks.push({rows: all.slice(start, end)});
+        start = Math.max(0, index - context);
+        end = Math.min(all.length, index + context + 1);
+      }
+    }
+    hunks.push({rows: all.slice(start, end)});
+
+    for (const hunk of hunks) {
+      const firstOld = hunk.rows.find(row => row.oldLine !== null)?.oldLine ?? oldLine;
+      const firstNew = hunk.rows.find(row => row.newLine !== null)?.newLine ?? newLine;
+      const oldCount = hunk.rows.filter(row => row.oldLine !== null).length;
+      const newCount = hunk.rows.filter(row => row.newLine !== null).length;
+      hunk.oldStart = firstOld;
+      hunk.newStart = firstNew;
+      hunk.oldCount = oldCount;
+      hunk.newCount = newCount;
+      hunk.header = `@@ -${firstOld},${oldCount} +${firstNew},${newCount} @@`;
+    }
+    return hunks;
+  }
+
+  function diffStats(hunks) {
+    let added = 0, removed = 0;
+    for (const hunk of hunks) for (const row of hunk.rows) {
+      if (row.kind === 'added') added++;
+      else if (row.kind === 'removed') removed++;
+    }
+    return {added, removed};
+  }
+
+  // Kept for tests and callers that only need flat changed rows.
+  function changedLines(before, after) {
+    const rows = [];
+    for (const hunk of lineDiff(before, after)) {
+      for (const row of hunk.rows) if (row.kind !== 'context') rows.push({kind: row.kind, line: row.line, text: row.text});
+    }
+    return rows;
   }
 
   function createHttpAdapter(fetcher = fetch) {
@@ -198,5 +281,5 @@
       }
     }
   }
-  return {changedLines, createHttpAdapter, createDemoAdapter, Session};
+  return {changedLines, lineDiff, diffStats, createHttpAdapter, createDemoAdapter, Session};
 });

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AGI Wiki · 修改管理员密码</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="account">
+    <header>
+      <a class="brand" href="../">AGI <span>Wiki</span></a>
+      <p class="muted">管理员密码 · 本机账户服务</p>
+    </header>
+    <form id="account-form" autocomplete="off">
+      <label for="current-password">当前密码</label>
+      <input id="current-password" name="current-password" type="password" autocomplete="current-password" required>
+      <label for="new-password">新密码（至少 12 个字符）</label>
+      <input id="new-password" name="new-password" type="password" autocomplete="new-password" minlength="12" required>
+      <label for="confirm-password">确认新密码</label>
+      <input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password" minlength="12" required>
+      <p class="hint">更新后立即生效。旧密码会失效；如果忘记新密码，只能在服务器上重置 .htpasswd。</p>
+      <button id="submit" class="primary" type="submit">更新密码</button>
+      <p id="status" role="status" aria-live="polite" class="status" hidden></p>
+    </form>
+    <p class="back"><a href="../">返回内容工作台</a></p>
+  </main>
+  <script>
+    (function () {
+      'use strict';
+      const form = document.getElementById('account-form');
+      const status = document.getElementById('status');
+      const submit = document.getElementById('submit');
+      function show(text, error) {
+        status.textContent = text;
+        status.classList.toggle('error', Boolean(error));
+        status.hidden = !text;
+      }
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const current = document.getElementById('current-password').value;
+        const next = document.getElementById('new-password').value;
+        const confirm = document.getElementById('confirm-password').value;
+        if (next !== confirm) { show('两次输入的新密码不一致。', true); return; }
+        submit.disabled = true;
+        show('正在更新…');
+        try {
+          const response = await fetch('api/password', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Basic ' + btoa(unescape(encodeURIComponent('admin:' + current)))
+            },
+            body: JSON.stringify({ newPassword: next, confirmPassword: confirm })
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data.error?.message || '更新失败。');
+          document.getElementById('current-password').value = '';
+          document.getElementById('new-password').value = '';
+          document.getElementById('confirm-password').value = '';
+          show('密码已更新。返回工作台后请用新密码继续；如果浏览器仍缓存旧密码，请重新加载。');
+        } catch (error) {
+          show(error.message || '更新失败，请重试。', true);
+        } finally {
+          submit.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

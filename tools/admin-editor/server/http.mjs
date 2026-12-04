@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { EditorError } from "./store.mjs";
 const BODY_LIMIT_BYTES = 1024 * 1024;
 const ACTIONS = new Set(["read", "saveDraft", "preview", "submitForReview", "decideReview", "publish", "history", "restore", "readVersion", "syncStatus"]);
-const WEB_FILES = { "/": "index.html", "/index.html": "index.html", "/styles.css": "styles.css", "/core.js": "core.js", "/app.js": "app.js" };
+const WEB_FILES = { "/": "index.html", "/index.html": "index.html", "/styles.css": "styles.css", "/core.js": "core.js", "/markdown.js": "markdown.js", "/app.js": "app.js" };
 function createHandler(store, { origin, readOnly = false, reviewWorkflow = false, webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../web") } = {}) {
   const expected = new URL(origin);
   return async function handle(req, res) {
