@@ -3,7 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { parse } from 'parse5'
-import { readPeople } from '../.vitepress/relations/index.mjs'
+import { buildRelations, readPages, readPeople } from '../.vitepress/relations/index.mjs'
+import { editorialPaper, editorialPerson } from './fixtures/editorial-additions.mjs'
 
 const outDir = process.env.TEST_DIST || 'dist'
 const base = process.env.VITEPRESS_BASE || '/agi-society-cn/'
@@ -110,4 +111,62 @@ test('old people URLs, citations and deep links still resolve without JS', () =>
       if (/^(?:https?:|mailto:|tel:)/i.test(href)) assert.ok(retained.has(href), `${old} lost source ${href}`)
     }
   }
+})
+
+test('Zhang Tao is listed in the member group and linked to the six original report rows', () => {
+  const person = `/wiki/people/${editorialPerson.id}`
+  const directory = section(page('/wiki/people/'), 'people-directory')
+  const [members] = all(directory, node => attr(node, 'aria-labelledby') === '会员组')
+  assert.ok(pointsTo(members, '/wiki/people/', person))
+
+  const reports = [
+    ['/conference/annual/2023', 'report-fce713f5104f', '人工智能与语言理论的双向回归'],
+    ['/conference/annual/2024', 'report-87258b9231d9', 'AGI主动视觉研究进展'],
+    ['/conference/annual/2025', 'report-4590aa33cf5f', '觉之源'],
+    ['/conference/annual/2026', 'report-3ccf0e165731', '脑机接口技术发展预测'],
+    ['/conference/group/2023-2024', 'report-f47fa8481005', '基于整体视角的尝试（一）'],
+    ['/conference/group/2023-2024', 'report-0bb3ac9b5e95', '基于整体视角的尝试（二）'],
+  ]
+  const doc = page(person)
+  const profile = section(doc, 'vp-doc')
+  const relations = section(doc, 'page-relations')
+  assert.match(text(profile), /中国通用人工智能协会会员/)
+  assert.ok(pointsTo(profile, person, '/conference/annual/2023#年会海报'))
+  assert.match(text(profile), /研究方向包括心理健康、心理学、认知科学、哲学、教育学和脑机接口/)
+  assert.ok(all(profile, node => node.tagName === 'h2' && attr(node, 'id') === '从报告读起' && text(node).includes('参会与报告')).length)
+  for (const [route, anchor, title] of reports) {
+    const [row] = all(page(route), node => node.tagName === 'tr' && attr(node, 'id') === anchor)
+    assert.ok(row, `${route}#${anchor}`)
+    assert.ok(text(row).includes(title), title)
+    assert.ok(pointsTo(row, route, person), route)
+    assert.ok(pointsTo(profile, person, `${route}#${anchor}`), anchor)
+    assert.ok(pointsTo(relations, person, `${route}#${anchor}`), anchor)
+  }
+  assert.ok(pointsTo(section(page('/research/aca'), 'vp-doc'), '/research/aca', person))
+  assert.ok(pointsTo(section(page('/about/team'), 'vp-doc'), '/about/team', person))
+})
+
+test('the confirmed paper links both authors and the index; same-name records stay off the person page', () => {
+  const person = `/wiki/people/${editorialPerson.id}`
+  const profile = section(page(person), 'vp-doc')
+  const paper = section(page(editorialPaper), 'vp-doc')
+  assert.ok(pointsTo(section(page('/wiki/papers/'), 'vp-doc'), '/wiki/papers/', editorialPaper))
+  assert.ok(pointsTo(profile, person, editorialPaper))
+  assert.ok(pointsTo(paper, editorialPaper, person))
+  assert.ok(pointsTo(paper, editorialPaper, '/wiki/people/liu-kai'))
+  assert.ok(pointsTo(section(page('/wiki/people/liu-kai'), 'page-relations'), '/wiki/people/liu-kai', editorialPaper))
+  assert.match(text(paper), /渤海大学教育科学学院/)
+  assert.ok(text(paper).includes('10.13831/j.cnki.issn.1672-8254.2023.05.018'))
+  assert.ok(links(paper).some(link => attr(link, 'href') === 'https://www.cnki.com.cn/Article/CJFDTotal-ZAIE202305019.htm'))
+  assert.doesNotMatch(text(profile), /同校同名题录/)
+  const profileLinks = links(profile).map(link => new URL(attr(link, 'href'), urlFor(person)))
+  assert.ok(!profileLinks.some(url => url.hostname.endsWith('.cnki.com.cn') && url.pathname.startsWith('/Article/')))
+  const relationPanel = section(page(person), 'page-relations')
+  assert.ok(pointsTo(relationPanel, person, editorialPaper))
+  assert.ok(pointsTo(relationPanel, person, `${editorialPaper}#署名与来源`))
+  const authorships = buildRelations({ pages: readPages('content'), people: readPeople() }).edges
+    .filter(edge => edge.role === 'author' && edge.to === person)
+  assert.deepEqual(authorships.map(({ from, status, confidence }) => ({ from, status, confidence })), [
+    { from: editorialPaper, status: 'confirmed', confidence: 'cnki-record' },
+  ])
 })

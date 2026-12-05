@@ -7,6 +7,7 @@ import { parse } from 'parse5'
 import MarkdownIt from 'markdown-it'
 import { buildRelations, readPages, readPeople, resolveTarget, isDiscoverable, annotateConferenceRows } from '../.vitepress/relations/index.mjs'
 import { annualOverview, groupOverview } from '../.vitepress/relations/conference.mjs'
+import { editorialPaper } from './fixtures/editorial-additions.mjs'
 const person = { id: 'test-person', name: '测试人物', aliases: [], href: '/wiki/people/test-person' }
 const page = (file, content, frontmatter = {}) => ({ file, content, frontmatter, title: file })
 const peoplePage = page('wiki/people/test-person.md', '# 人物', { personId: person.id })
@@ -86,7 +87,9 @@ assert.ok(nadyReports.length>0)
 assert.equal(new Set(nadyReports.map(e=>e.href)).size,nadyReports.length)
 const raw=pages.filter(p=>!isDiscoverable(p.frontmatter))
 assert.equal(raw.length,12)
-assert.equal(actual.edges.filter(e=>e.role==='author').length,18)
+const authorships=actual.edges.filter(e=>e.role==='author')
+assert.equal(authorships.filter(e=>e.from!==editorialPaper).length,18)
+assert.deepEqual(authorships.filter(e=>e.from===editorialPaper).map(e=>e.to).sort(),['/wiki/people/liu-kai','/wiki/people/zhang-tao'])
 assert.ok(actual.edges.some(e=>e.to==='/wiki/people/wang-baozhong'&&e.label.includes('从黑格尔、马克思到机器学习')))
 for(const p of people)assert.ok(pages.some(page=>page.frontmatter.personId===p.id),p.id)
 const attrs=n=>Object.fromEntries((n.attrs||[]).map(a=>[a.name,a.value]))
@@ -122,7 +125,7 @@ for (const profile of all(peopleOverview, node => (attrs(node).class || '').spli
  assert.ok(label)
  assert.equal(all(peopleOverview, node => attrs(node).id === label).length, 1, 'Overview keeps its visible heading as accessible label')
 }
-console.log(`PASS wiki relations: ${people.length} independent people, 18 evidence-backed paper authorships; backlink paths, code exclusion, duplicate-name ambiguity, agenda roles, candidate boundaries, new-paper propagation, automatic annual discovery, ${raw.length} raw pages excluded from graph/search/map with noindex; static SSR only.`)
+console.log(`PASS wiki relations: ${people.length} independent people, ${authorships.length} evidence-backed paper authorships; backlink paths, code exclusion, duplicate-name ambiguity, agenda roles, candidate boundaries, new-paper propagation, automatic annual discovery, ${raw.length} raw pages excluded from graph/search/map with noindex; static SSR only.`)
 const homeSource=fs.readFileSync('dist/index.html','utf8')
 const siteMatch=homeSource.match(/window\.__VP_SITE_DATA__=JSON\.parse\(("(?:\\.|[^"\\])*")\)/)
 const site=JSON.parse(JSON.parse(siteMatch[1]))

@@ -14,7 +14,7 @@ next: false
 1. 创办人：[[#王培]]（[[../wiki/people/wang-pei|人物独页]]）、[[../wiki/people/hu-xiangen|胡祥恩]]
 2. 专家组：[[#徐英瑾]]（[[../wiki/people/xu-yingjin|人物独页]]）、[[#魏屹东]]（[[../wiki/people/wei-yidong|人物独页]]）、[[../wiki/people/sang-xinmin|桑新民]]、[[../wiki/people/wang-weijun|王伟军]]
 3. 秘书组：[[#刘凯]]（[[../wiki/people/liu-kai|人物独页]]）、[[#李祥]]（[[../wiki/people/li-xiang|人物独页]]）、[[#那孜古力·斯拉木(那迪)|那迪]]（[[../wiki/people/naziguli-slam|人物独页]]）、[[/wiki/people/huang-yinghui|黄英辉]]
-4. 会员组：陈礼军、冯博杰、[[../wiki/people/jia-min|贾敏]]、贾晓刚、柯东、李光辉、李汤睿、林嘉濠、刘子莫、马翰林、墨\_AGI、沈建铭、[[../wiki/people/wang-tao|王涛]]、王泰然、[[../wiki/people/wu-yuxi|吴雨曦]]、吴叶、吴震宇、徐博文、徐川皓、[[../wiki/people/yang-yaya|杨亚亚]]、杨旭、杨金才、于志浩、张涛、周泽恩
+4. 会员组：陈礼军、冯博杰、[[../wiki/people/jia-min|贾敏]]、贾晓刚、柯东、李光辉、李汤睿、林嘉濠、刘子莫、马翰林、墨\_AGI、沈建铭、[[../wiki/people/wang-tao|王涛]]、王泰然、[[../wiki/people/wu-yuxi|吴雨曦]]、吴叶、吴震宇、徐博文、徐川皓、[[../wiki/people/yang-yaya|杨亚亚]]、杨旭、杨金才、于志浩、[[../wiki/people/zhang-tao|张涛]]、周泽恩
 
 ---
 

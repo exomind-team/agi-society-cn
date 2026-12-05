@@ -1,6 +1,7 @@
 import { beforeMentorWithdrawal, isWithdrawnRelation } from './fixtures/withdrawn-mentor-contract.mjs'
 import { withoutCnkiAuthorPage } from './fixtures/cnki-author-page-contract.mjs'
 import { isSiteNavigationMigration } from './fixtures/site-navigation-migrations.mjs'
+import { editorialPerson } from './fixtures/editorial-additions.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import crypto from 'node:crypto'
@@ -11,14 +12,15 @@ const navigationPromotions=JSON.parse(fs.readFileSync('tests/fixtures/member-nav
 const profiles=JSON.parse(fs.readFileSync('data/people-profiles.json','utf8'))
 const digest=value=>crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const people=readPeople(), byId=new Map(people.map(p=>[p.id,p]))
-const identityOnlyAdditions=['qi-haibin']
+const identityOnlyAdditions=['qi-haibin',editorialPerson.id]
 const newlyProfiledIdentity='wang-tao'
 const boundary=JSON.parse(fs.readFileSync('scripts/offline/release-boundary.json','utf8'))
 assert.equal(byId.size,people.length,'Never duplicate a migrated identity')
 assert.deepEqual(people.filter(p=>!['li-xiang','huang-yinghui',...identityOnlyAdditions].includes(p.id)).map(p=>p.id).sort(),[...contract.historicalIdentities.map(p=>p.id),'naziguli-slam',newlyProfiledIdentity].sort(),'Preserve historical identities; Liu Kai keeps the existing ID; Wang Tao remains one unique identity as a full profile')
 assert.deepEqual(people.filter(p=>identityOnlyAdditions.includes(p.id)).map(p=>p.id).sort(),identityOnlyAdditions.toSorted(),'Only the requested identity-only people page is added')
 assert.deepEqual(identityOnlyAdditions.map(id=>({id:byId.get(id).id,name:byId.get(id).name,aliases:byId.get(id).aliases})),[
- {id:'qi-haibin',name:'齐海滨',aliases:[]}
+ {id:'qi-haibin',name:'齐海滨',aliases:[]},
+ editorialPerson
 ])
 for(const id of identityOnlyAdditions){
  const page=matter(fs.readFileSync(`content/wiki/people/${id}.md`,'utf8'))
