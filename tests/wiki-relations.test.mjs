@@ -7,7 +7,7 @@ import { parse } from 'parse5'
 import MarkdownIt from 'markdown-it'
 import { buildRelations, readPages, readPeople, resolveTarget, isDiscoverable, annotateConferenceRows } from '../.vitepress/relations/index.mjs'
 import { annualOverview, groupOverview } from '../.vitepress/relations/conference.mjs'
-import { editorialPaper } from './fixtures/editorial-additions.mjs'
+import { editorialPaper, industrialPaper } from './fixtures/editorial-additions.mjs'
 const person = { id: 'test-person', name: '测试人物', aliases: [], href: '/wiki/people/test-person' }
 const page = (file, content, frontmatter = {}) => ({ file, content, frontmatter, title: file })
 const peoplePage = page('wiki/people/test-person.md', '# 人物', { personId: person.id })
@@ -88,8 +88,9 @@ assert.equal(new Set(nadyReports.map(e=>e.href)).size,nadyReports.length)
 const raw=pages.filter(p=>!isDiscoverable(p.frontmatter))
 assert.equal(raw.length,12)
 const authorships=actual.edges.filter(e=>e.role==='author')
-assert.equal(authorships.filter(e=>e.from!==editorialPaper).length,18)
+assert.equal(authorships.filter(e=>![editorialPaper,industrialPaper].includes(e.from)).length,18)
 assert.deepEqual(authorships.filter(e=>e.from===editorialPaper).map(e=>e.to).sort(),['/wiki/people/liu-kai','/wiki/people/zhang-tao'])
+assert.deepEqual(authorships.filter(e=>e.from===industrialPaper).map(e=>e.to).sort(),['liu-kai','sun-changxin','wang-pei','wang-tao','zhang-tao'].map(id=>`/wiki/people/${id}`))
 assert.ok(actual.edges.some(e=>e.to==='/wiki/people/wang-baozhong'&&e.label.includes('从黑格尔、马克思到机器学习')))
 for(const p of people)assert.ok(pages.some(page=>page.frontmatter.personId===p.id),p.id)
 const attrs=n=>Object.fromEntries((n.attrs||[]).map(a=>[a.name,a.value]))

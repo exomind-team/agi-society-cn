@@ -13,6 +13,7 @@ personId: zhang-tao
 
 ## 论文
 
+- [[/wiki/papers/zhang-2025-agi-specialization|《“通用”的专用化：通用人工智能的工业应用探索》]]：张涛为第一作者，讨论 OpenNARS 在钢材表面缺陷检测中的专用化，收入 AILA 2024 论文集（2025 年出版）。论文署名单位为渤海大学教育科学学院。
 - [[/wiki/papers/liu-2023-vocational-education|《职业教育的矛盾体系、结构特征及消解路径》]]：与[[/wiki/people/liu-kai|刘凯]]、张帆、屈静合著，发表于《渤海大学学报（哲学社会科学版）》2023 年第 5 期。张涛在论文中署名渤海大学教育科学学院。
 
 ## 参会与报告 {#从报告读起}

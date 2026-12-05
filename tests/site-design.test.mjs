@@ -4,7 +4,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { parse } from 'parse5'
 import { buildRelations, readPages, readPeople } from '../.vitepress/relations/index.mjs'
-import { editorialPaper, editorialPerson } from './fixtures/editorial-additions.mjs'
+import { editorialPaper, editorialPerson, industrialPaper } from './fixtures/editorial-additions.mjs'
 
 const outDir = process.env.TEST_DIST || 'dist'
 const base = process.env.VITEPRESS_BASE || '/agi-society-cn/'
@@ -168,5 +168,47 @@ test('the confirmed paper links both authors and the index; same-name records st
     .filter(edge => edge.role === 'author' && edge.to === person)
   assert.deepEqual(authorships.map(({ from, status, confidence }) => ({ from, status, confidence })), [
     { from: editorialPaper, status: 'confirmed', confidence: 'cnki-record' },
+    { from: industrialPaper, status: 'confirmed', confidence: 'publisher-record' },
   ])
+})
+
+test('the industrial specialization paper has one indexed entry and five evidenced person links', () => {
+  const body = section(page(industrialPaper), 'vp-doc')
+  const headings = all(body, node => node.tagName === 'h1')
+  assert.equal(headings.length, 1)
+  const title = headings[0].childNodes.filter(node => !hasClass(node, 'header-anchor')).map(text).join('').trim()
+  assert.equal(title, '“通用”的专用化：通用人工智能的工业应用探索')
+  assert.match(text(body), /The Specialization of AGI: Exploration of Industrial Applications for General Artificial Intelligence/)
+  const [byline] = all(body, node => node.tagName === 'p' && text(node).includes('Tao Zhang'))
+  assert.ok(byline)
+  assert.equal(text(byline), '张涛（Tao Zhang）、孙常新（Changxin Sun）、王涛（Tao Wang）、吴震宇（Zhenyu Wu）、莫克陶（Ketao Mo）、沈伟林（Weilin Shen）、王培（Pei Wang）、刘凯（Kai Liu）')
+  assert.match(text(body), /英文正式发表稿/)
+  assert.match(text(body), /中文内部版本不公开/)
+  assert.match(text(body), /作者中文名由维护者确认/)
+  assert.doesNotMatch(text(body), /不视为与出版排印版逐字一致|不据拼音推定中文姓名/)
+  const authors = ['Tao Zhang', 'Changxin Sun', 'Tao Wang', 'Zhenyu Wu', 'Ketao Mo', 'Weilin Shen', 'Pei Wang', 'Kai Liu']
+  const positions = authors.map(name => text(byline).indexOf(name))
+  assert.ok(positions.every((position, index) => position >= 0 && (index === 0 || position > positions[index - 1])), 'Keep all eight authors in the published order')
+  assert.match(text(body), /AILA 2024/)
+  assert.match(text(body), /2248.*316–323/)
+  assert.match(text(body), /2025 年 1 月 31 日/)
+  assert.ok(links(body).some(link => attr(link, 'href') === 'https://doi.org/10.1007/978-981-96-0354-1_27'))
+  assert.ok(links(body).some(link => attr(link, 'href') === 'https://api.crossref.org/works/10.1007/978-981-96-0354-1_27'))
+  const index = section(page('/wiki/papers/'), 'vp-doc')
+  assert.equal(links(index).filter(link => new URL(attr(link, 'href'), urlFor('/wiki/papers/')).href === urlFor(industrialPaper).href).length, 1)
+  const authorships = buildRelations({ pages: readPages('content'), people: readPeople() }).edges
+    .filter(edge => edge.from === industrialPaper && edge.role === 'author')
+  assert.deepEqual(authorships.map(edge => edge.to).toSorted(), ['liu-kai', 'sun-changxin', 'wang-pei', 'wang-tao', 'zhang-tao'].map(id => `/wiki/people/${id}`))
+  for (const edge of authorships) {
+    assert.equal(edge.status, 'confirmed')
+    assert.equal(edge.confidence, 'publisher-record')
+    assert.equal(edge.source, `${industrialPaper}#署名与来源`)
+    assert.ok(pointsTo(body, industrialPaper, edge.to))
+    assert.ok(pointsTo(section(page(edge.to), 'page-relations'), edge.to, industrialPaper))
+    assert.ok(pointsTo(section(page(edge.to), 'page-relations'), edge.to, edge.source))
+  }
+  assert.ok(pointsTo(section(page('/wiki/people/zhang-tao'), 'vp-doc'), '/wiki/people/zhang-tao', industrialPaper))
+  assert.match(text(body), /复现/)
+  assert.match(text(body), /未转载/)
+  assert.ok(!links(body).some(link => /\.pdf(?:[?#]|$)/i.test(attr(link, 'href'))), 'No attachment or full-text PDF is republished')
 })
