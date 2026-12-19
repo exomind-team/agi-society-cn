@@ -45,7 +45,4 @@
     }
   });
 
-  // Never let a password reach the URL bar or browser history.
-  form.setAttribute('method', 'post');
-  form.setAttribute('action', 'javascript:void 0');
 })();

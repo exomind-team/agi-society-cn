@@ -110,7 +110,7 @@
   // When a page is opened as https://user:pass@host/path/, relative fetch URLs
   // resolve against a base that contains credentials and fetch() throws.
   function apiUrl(path, loc = globalThis.location) {
-    if (!loc || typeof loc.origin !== 'string' || !loc.origin) return path;
+    if (!loc || typeof loc.origin !== 'string' || !loc.origin || loc.origin === 'null') return path;
     const name = String(path).replace(/^\.?\//, '');
     const dir = loc.pathname.endsWith('/') ? loc.pathname : loc.pathname.replace(/[^/]*$/, '');
     return `${loc.origin}${dir}${name}`;

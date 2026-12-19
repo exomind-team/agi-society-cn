@@ -12,7 +12,7 @@
       <a class="brand" href="../">AGI <span>Wiki</span></a>
       <p class="muted">管理员密码 · 本机账户服务</p>
     </header>
-    <form id="account-form" autocomplete="off">
+    <form id="account-form" method="post" action="api/password" autocomplete="off">
       <label for="current-password">当前密码</label>
       <input id="current-password" name="current-password" type="password" autocomplete="current-password" required>
       <label for="new-password">新密码（至少 12 个字符）</label>

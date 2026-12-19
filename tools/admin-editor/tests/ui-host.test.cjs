@@ -144,6 +144,59 @@ test('conflict retains the losing input until an explicit reload actually shows 
   assert.equal(second.node('save').disabled, true);
 });
 
+test('conflict followed by abandoning a page cannot restore the rejected local draft', async () => {
+  const adapter = Core.createDemoAdapter();
+  const winner = await host({adapter});
+  const loser = await host({adapter});
+  await winner.input('另一窗口的新稿');
+  await winner.node('save').click();
+  await loser.input('冲突窗口的旧稿');
+  await loser.node('save').click();
+  assert.equal(loser.node('conflict').hidden, false);
+  loser.node('pages').children[1].click();
+  await loser.confirm();
+  loser.node('pages').children[0].click();
+  await loser.confirm();
+  assert.equal(loser.node('editor').value, '另一窗口的新稿');
+  assert.notEqual(loser.node('editor').value, '冲突窗口的旧稿');
+});
+
+test('autosave keeps later edits queued until the first write finishes', async () => {
+  const base = Core.createDemoAdapter();
+  let release;
+  let started = false;
+  const adapter = {
+    list: base.list,
+    async action(action, args) {
+      if (action === 'saveDraft' && !started) {
+        started = true;
+        await new Promise(resolve => { release = resolve; });
+      }
+      return base.action(action, args);
+    }
+  };
+  const timers = [];
+  const h = await host({adapter, timers: {
+    setTimeout(fn) { timers.push(fn); return fn; },
+    clearTimeout(fn) { const index = timers.indexOf(fn); if (index >= 0) timers.splice(index, 1); }
+  }});
+  await h.input('第一版');
+  const firstSave = timers.shift()();
+  await settle();
+  assert.equal(h.node('autosave-state').textContent, '正在自动保存…');
+  await h.input('第二版');
+  assert.equal(h.node('save').disabled, true);
+  release();
+  await firstSave;
+  await settle();
+  assert.equal(h.node('autosave-state').textContent, '自动保存待写入…');
+  const secondSave = timers.shift()();
+  await secondSave;
+  const latest = await base.action('read', {id: 'wiki/about.md'});
+  assert.equal(latest.draft.content, '第二版');
+  assert.equal(h.node('conflict').hidden, true);
+});
+
 test('confirm submit commits even when the host emits no dialog close event', async () => {
   const h = await host();
   await h.input('管理员修改后的正文。');

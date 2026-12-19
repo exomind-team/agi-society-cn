@@ -99,6 +99,8 @@ test('serves the account page and blocks traversal', async t => {
   await handler(fakeReq({ method: 'GET', url: '/account.html' }), res);
   assert.equal(res.statusCode, 200);
   assert.match(res.body, /修改管理员密码/);
+  assert.match(res.body, /<form id="account-form" method="post" action="api\/password"/);
+  assert.doesNotMatch(res.body, /action="javascript:/);
   // CSP is script-src 'self': the page must not rely on inline scripts.
   assert.doesNotMatch(res.body, /<script>(?![\s\S]*src=)/);
   assert.match(res.body, /<script src="account\.js"><\/script>/);

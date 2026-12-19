@@ -10,6 +10,7 @@ test('apiUrl never inherits credentials from the page URL', () => {
   assert.equal(C.apiUrl('/api/action', loc('/admin-editor/')), 'https://agi-society.cn/admin-editor/api/action');
   assert.equal(C.apiUrl('api/pages', loc('/admin-editor')), 'https://agi-society.cn/api/pages');
   assert.equal(C.apiUrl('api/pages', loc('/')), 'https://agi-society.cn/api/pages');
+  assert.equal(C.apiUrl('api/pages', {origin: 'null', pathname: '/admin-editor/'}), 'api/pages');
 });
 
 test('http adapter calls absolute API URLs', async () => {

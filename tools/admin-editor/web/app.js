@@ -17,7 +17,9 @@
   let dialogAction = null;
   let autosaveTimer = null;
   let autosaveState = 'idle';
+  let autosaveQueued = false;
   let conflictRequiresReload = false;
+  let blockedLocalDraftId = null;
   const AUTOSAVE_DELAY_MS = 1200;
   const LOCAL_KEY = 'agi-admin-editor:autosave';
   const dialogForm = $('dialog').querySelector('form');
@@ -40,7 +42,10 @@
   }
 
   function fail(error) {
-    if (/CONFLICT/.test(error.code || '')) conflictRequiresReload = true;
+    if (/CONFLICT/.test(error.code || '') || error.status === 409) {
+      conflictRequiresReload = true;
+      blockedLocalDraftId = session.page?.id || blockedLocalDraftId;
+    }
     notice(session.mutationOutcomeUnknown
       ? '未能确认写入结果。输入仍保留；请先载入最新版核对，不要重复提交。'
       : (error.message || '操作未完成，输入仍保留。'), true);
@@ -80,7 +85,7 @@
     const reviewStatus = draft?.reviewStatus || 'draft';
     const relation = session.draftRelation;
     const staleDraft = relation === 'stale';
-    let state = '当前为正式版本';
+    let state = '当前为本机正式版本';
     if (relation === 'current') state = '草稿已保存，尚未成为正式版本';
     if (relation === 'matching') state = '草稿与正式内容相同';
     if (dirty) state = '有未保存修改';
@@ -124,7 +129,7 @@
     $('save').textContent = staleDraft ? '保存新修订…' : '保存草稿';
     $('publish').disabled = relation !== 'current' || dirty || locked || !canEdit
       || (reviewWorkflow && (reviewStatus !== 'approved' || draft.reviewRevision !== draft.draftRevision));
-    $('publish').textContent = reviewWorkflow ? '确认本地正式版本…' : '确认正式版本…';
+    $('publish').textContent = reviewWorkflow ? '确认本机正式版本…' : '确认本机正式版本…';
     $('editor').disabled = !p || operation || readOnly || !canEdit;
     $('counts').textContent = Array.from(session.text).length.toLocaleString() + ' 字';
     $('history').disabled = !p || operation;
@@ -286,10 +291,14 @@
     action();
   });
   $('dialog').addEventListener('cancel', () => { dialogAction = null; });
+  $('dialog').addEventListener('close', () => {
+    if (session.dirty && !operation && !readOnly && !conflictRequiresReload) scheduleAutosave();
+  });
 
   async function load(id, {serverOnly = false} = {}) {
     await run(async () => {
       const previousText = session.text;
+      const blocked = blockedLocalDraftId === id;
       if (await session.load(id)) {
         clearTimeout(autosaveTimer);
         $('title').textContent = pages.find(p => p.id === id)?.title || '正文';
@@ -299,7 +308,11 @@
         session.reconcileRequired = false;
         autosaveState = 'idle';
         notice('');
-        if (serverOnly) clearLocalDraft(previousText);
+        autosaveQueued = false;
+        if (blocked) {
+          clearLocalDraftForId(id);
+          blockedLocalDraftId = null;
+        } else if (serverOnly) clearLocalDraft(previousText);
         else restoreLocalDraft();
         renderPages();
       }
@@ -343,6 +356,13 @@
     } catch { /* ignore */ }
   }
 
+  function clearLocalDraftForId(id) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LOCAL_KEY));
+      if (saved?.id === id) localStorage.removeItem(LOCAL_KEY);
+    } catch { /* ignore */ }
+  }
+
   function restoreLocalDraft() {
     if (!session.page) return;
     try {
@@ -359,6 +379,11 @@
 
   function scheduleAutosave() {
     clearTimeout(autosaveTimer);
+    if (autosaveState === 'saving') {
+      autosaveQueued = true;
+      update();
+      return;
+    }
     if (demo || readOnly || !session.page || session.reconcileRequired || conflictRequiresReload) return;
     if (!session.dirty || needsRevisionConfirmation()) {
       autosaveState = session.dirty ? 'paused' : 'idle';
@@ -373,11 +398,17 @@
     if (demo || readOnly || !session.page || session.reconcileRequired || conflictRequiresReload) return;
     if (!session.dirty || composing || operation || needsRevisionConfirmation() || $('dialog').open) { autosaveState = 'idle'; update(); return; }
     const page = session.page;
+    autosaveQueued = false;
     autosaveState = 'saving';
     update();
     try {
       if (!await session.save()) return;
-      if (session.dirty) scheduleAutosave();
+      $('conflict').hidden = true;
+      if (session.dirty || autosaveQueued) {
+        autosaveQueued = false;
+        autosaveState = 'idle';
+        scheduleAutosave();
+      }
       else {
         clearLocalDraft();
         autosaveState = 'saved';
@@ -559,7 +590,7 @@
       ? '尚未启用。' + (data.reason || '')
       : '当前状态：' + data.state + '。此处不等同于官网已上线。');
   });
-  $('help').onclick = () => showDialog('先保存，再确认正式版本',
+  $('help').onclick = () => showDialog('先保存，再确认本机正式版本',
     '保存草稿不会公开内容。“查看变化”用 + / − 展示与正式内容的不同。“确认正式版本”只写入本机内容仓库，本原型不执行网站上线或对外同步。文字预览不执行页面代码。键盘可用 Ctrl / ⌘ + S 保存。'
       + ' 全局内容称谓规则：不得用面向学生/下级的称谓称呼教师、导师；涉及上级时可写“副院长”；已毕业且具有导师头衔者，不写“博士”头衔。'
       + (reviewWorkflow ? ' 本机审核演示中的角色切换没有真实身份认证或权限保护。' : ''));
