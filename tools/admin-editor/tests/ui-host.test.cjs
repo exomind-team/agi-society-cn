@@ -42,8 +42,8 @@ function memoryStorage() {
 const settle = async () => {
   for (let n = 0; n < 5; n++) await new Promise(resolve => setImmediate(resolve));
 };
-async function host({readOnly = false, afterMutationReadFails = false, reviewWorkflow = false} = {}) {
-  const adapter = Core.createDemoAdapter();
+async function host({readOnly = false, afterMutationReadFails = false, reviewWorkflow = false,
+  adapter = Core.createDemoAdapter(), timers = {setTimeout, clearTimeout}} = {}) {
   let failedRead = false, mutations = 0;
   const nodes = new Map();
   const node = id => {
@@ -69,7 +69,7 @@ async function host({readOnly = false, afterMutationReadFails = false, reviewWor
   dialog.addEventListener('close', () => { dialogCloseEvents++; });
   const fetch = async (url, options) => {
     try {
-      if (url === '/api/pages') {
+      if (String(url).endsWith('/api/pages')) {
         return {ok: true, json: async () => ({...await adapter.list(), capabilities: {
           readOnly, reviewWorkflow: reviewWorkflow ? 'local-simulation' : false
         }})};
@@ -89,11 +89,11 @@ async function host({readOnly = false, afterMutationReadFails = false, reviewWor
   };
   const context = {
     document, window: {addEventListener() {}}, EditorCore: Core, EditorMarkdown: Markdown,
-    Blob, URL, setTimeout, clearTimeout, localStorage: memoryStorage(), fetch
+    Blob, URL, ...timers, localStorage: memoryStorage(), fetch
   };
   context.window.EditorMarkdown = Markdown;
   // Ensure adapter closes over this injected transport, not Node's global fetch.
-  context.EditorCore = {...Core, createHttpAdapter: () => Core.createHttpAdapter(fetch)};
+  context.EditorCore = {...Core, createHttpAdapter: () => Core.createHttpAdapter(fetch, { origin: 'http://127.0.0.1:0', pathname: '/' })};
   vm.runInNewContext(fs.readFileSync('web/app.js', 'utf8'), context);
   await settle();
   return {
@@ -119,6 +119,29 @@ test('actual app readonly capability keeps text viewing but disables mutations',
   assert.equal(h.node('save').disabled, true);
   assert.equal(h.node('publish').disabled, true);
   assert.match(h.node('state').textContent, /只读/);
+  h.document.keydown({ctrlKey: true, key: 's', preventDefault() {}});
+  h.node('publish').onclick();
+  assert.equal(h.node('dialog').open, false);
+  assert.equal(h.mutations, 0);
+});
+
+test('conflict retains the losing input until an explicit reload actually shows the winning draft', async () => {
+  const adapter = Core.createDemoAdapter();
+  const first = await host({adapter});
+  const second = await host({adapter});
+  await first.input('另一窗口的新稿');
+  await first.node('save').click();
+  await second.input('仍需保留的输入');
+  await second.node('save').click();
+  assert.equal(second.node('conflict').hidden, false);
+  assert.equal(second.node('editor').value, '仍需保留的输入');
+  assert.equal(second.node('save').disabled, true);
+  second.node('reload').click();
+  assert.equal(second.node('editor').value, '仍需保留的输入');
+  await second.confirm();
+  assert.equal(second.node('editor').value, '另一窗口的新稿');
+  assert.equal(second.node('conflict').hidden, true);
+  assert.equal(second.node('save').disabled, true);
 });
 
 test('confirm submit commits even when the host emits no dialog close event', async () => {
@@ -131,7 +154,7 @@ test('confirm submit commits even when the host emits no dialog close event', as
   assert.equal(h.dialogCloseEvents, 0);
   assert.equal(h.mutations, 1);
   assert.match(h.node('state').textContent, /草稿与正式内容相同/);
-  assert.match(h.node('notice').textContent, /网站尚未更新/);
+  assert.match(h.node('notice').textContent, /本机内容版本已保存.*网站尚未更新.*未对外同步/);
   assert.equal(h.node('publish').disabled, true);
 });
 
@@ -154,7 +177,7 @@ test('actual app preserves successful receipt on failed refresh and blocks dupli
   h.node('publish').click();
   await h.confirm();
   assert.equal(h.mutations, 1);
-  assert.match(h.node('notice').textContent, /正式内容版本已保存/);
+  assert.match(h.node('notice').textContent, /本机内容版本已保存/);
   assert.match(h.node('notice').textContent, /版本凭据：2/);
   assert.equal(h.node('conflict').hidden, false);
   assert.equal(h.node('save').disabled, true);
@@ -187,4 +210,83 @@ test('actual app preview treats potentially executable strings as literal text',
   const rendered = paragraph.children.map(child => child.textContent).join('');
   assert.equal(rendered, text);
   assert.equal(paragraph.children.some(child => child.tagName === 'img'), false);
+});
+
+async function reopenedDraft({reviewStatus, matching = false, timers} = {}) {
+  const adapter = Core.createDemoAdapter();
+  const id = 'wiki/about.md';
+  const draft = await adapter.action('saveDraft', {id, content: '候选正文。', baseRevision: '1', expectedDraftRevision: null});
+  await adapter.action('publish', {id, expectedRevision: '1', expectedDraftRevision: draft.draftRevision});
+  if (!matching) await adapter.action('restore', {id, targetRevision: '1', expectedRevision: '2'});
+  const calls = [];
+  const h = await host({reviewWorkflow: Boolean(reviewStatus), timers, adapter: {
+    list: adapter.list,
+    async action(action, args) {
+      calls.push(action);
+      const result = await adapter.action(action, args);
+      if (action === 'read' && reviewStatus && result.draft.draftRevision === draft.draftRevision) {
+        Object.assign(result.draft, {reviewStatus, reviewRevision: draft.draftRevision,
+          reviewEvents: [{action: 'submitted', draftRevision: draft.draftRevision}]});
+      }
+      return result;
+    }
+  }});
+  return {h, calls, read: () => adapter.action('read', {id})};
+}
+
+for (const reviewStatus of [undefined, 'approved', 'in-review', 'returned']) {
+  test(`reopening a restored draft blocks all stale actions: ${reviewStatus ?? 'plain'}`, async () => {
+    const {h, calls} = await reopenedDraft({reviewStatus});
+    assert.match(h.node('state').textContent, /旧正式版本.*查看变化/);
+    assert.equal(h.node('publish').disabled, true);
+    assert.equal(h.node('save').disabled, false);
+    assert.equal(h.node('editor').value, '候选正文。');
+    h.node('publish').onclick();
+    assert.equal(h.node('dialog').open, false);
+    if (reviewStatus) {
+      assert.match(h.node('review-status').textContent, /旧正式版本.*保存新修订.*重新提交审核/);
+      assert.doesNotMatch(h.node('review-status').textContent, /可确认/);
+      assert.equal(h.node('review-events').children.length, 1);
+      assert.equal(h.node('review-submit').disabled, true);
+      h.node('review-submit').onclick();
+      h.node('review-role').value = 'reviewer';
+      h.node('review-role').listeners.change();
+      for (const id of ['review-approve', 'review-return']) {
+        assert.equal(h.node(id).hidden, true);
+        h.node(id).onclick();
+      }
+      h.document.keydown({ctrlKey: true, key: 's', preventDefault() {}});
+      assert.equal(h.node('dialog').open, false);
+    }
+    await settle();
+    assert.deepEqual(calls, ['read']);
+  });
+}
+
+test('a retained matching approval is neither stale work nor a new publication receipt', async () => {
+  const {h} = await reopenedDraft({reviewStatus: 'approved', matching: true});
+  assert.match(h.node('review-status').textContent, /相同/);
+  assert.doesNotMatch(h.node('review-status').textContent, /已写入|旧正式版本|可确认/);
+  assert.equal(h.node('save').disabled, true);
+  assert.equal(h.node('publish').disabled, true);
+  h.document.keydown({ctrlKey: true, key: 's', preventDefault() {}});
+  assert.equal(h.node('dialog').open, false);
+});
+
+test('stale draft pauses autosave until an explicit rebase save', async () => {
+  const timers = new Set();
+  const {h, read} = await reopenedDraft({timers: {
+    setTimeout(fn) { timers.add(fn); return fn; }, clearTimeout(fn) { timers.delete(fn); }
+  }});
+  await h.input('候选正文，已补充来源。');
+  assert.match(h.node('autosave-state').textContent, /不会自动覆盖/);
+  assert.equal(timers.size, 0);
+  assert.equal((await read()).draft.content, '候选正文。');
+  await h.node('save').click();
+  assert.equal(h.node('dialog').open, true);
+  await h.confirm();
+  const rebased = await read();
+  assert.equal(rebased.draft.content, '候选正文，已补充来源。');
+  assert.equal(rebased.draft.stale, false);
+  assert.equal(h.node('publish').disabled, false);
 });

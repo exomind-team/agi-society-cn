@@ -99,6 +99,15 @@ test('serves the account page and blocks traversal', async t => {
   await handler(fakeReq({ method: 'GET', url: '/account.html' }), res);
   assert.equal(res.statusCode, 200);
   assert.match(res.body, /修改管理员密码/);
+  // CSP is script-src 'self': the page must not rely on inline scripts.
+  assert.doesNotMatch(res.body, /<script>(?![\s\S]*src=)/);
+  assert.match(res.body, /<script src="account\.js"><\/script>/);
+
+  res = fakeRes();
+  await handler(fakeReq({ method: 'GET', url: '/account.js' }), res);
+  assert.equal(res.statusCode, 200);
+  assert.match(res.headers["Content-Type"], /javascript/);
+  assert.match(res.body, /preventDefault/);
 
   res = fakeRes();
   await handler(fakeReq({ method: 'GET', url: '/../package.json' }), res);

@@ -34,7 +34,7 @@ async function save(page, content) {
 async function publish(page) {
   await page.locator('#publish').click();
   await confirm(page);
-  await notice(page, '正式内容版本已保存');
+  await notice(page, '本机内容版本已保存');
   await ready(page);
 }
 async function restore(page) {
@@ -42,7 +42,7 @@ async function restore(page) {
   await page.getByRole('button', { name: '查看此版本', exact: true }).last().click();
   await page.waitForFunction(() => document.querySelector('#dialog-title').textContent === '历史内容预览');
   await confirm(page);
-  await notice(page, '已创建恢复版本');
+  await notice(page, '已从历史恢复并创建本机内容版本');
   await ready(page);
 }
 
@@ -160,6 +160,15 @@ try {
     assert.deepEqual(await store.draft(id), draft);
     assert.equal(await page.locator('#editor').inputValue(), draft.content);
     assert.equal((await store.history({ id })).versions.length, 3);
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector('#state').textContent.includes('旧正式版本'));
+    assert.equal(await page.locator('#publish').isDisabled(), true);
+    assert.equal(await page.locator('#save').isEnabled(), true);
+    await page.locator('#save').click();
+    await confirm(page);
+    await notice(page, '草稿已保存到本机内容服务');
+    assert.equal((await store.draft(id)).baseRevision, restored);
+    assert.equal(await page.locator('#publish').isEnabled(), true);
   });
   await scenario('two-windows-ui-conflict-retains-loser', false, async ({ page, context, base, store, expectedErrors }) => {
     const other = await context.newPage();

@@ -34,3 +34,43 @@ test('UI Session interoperates with actual Git store including retained draft an
   await s.save();
   assert.equal(s.page.draft.baseRevision,s.page.revision);
 });
+
+test('restoring a version preserves past approval but requires a fresh review to commit again', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'agi-review-restore-'));
+  t.after(() => fs.rm(root, {recursive: true, force: true}));
+  const store = new ContentStore(root, {reviewWorkflow: true});
+  const id = 'content/wiki/test.md';
+  const {revision: initial} = await store.initialize({[id]: '原始文字。'});
+  const adapter = {action: (action, args) => store[action](args)};
+  const session = new Session(adapter);
+  await session.load(id);
+  session.text = '候选正文。';
+  await session.save();
+  const approve = async () => {
+    const expectedDraftRevision = session.page.draft.draftRevision;
+    await store.submitForReview({id, expectedRevision: session.page.revision, expectedDraftRevision});
+    await store.decideReview({id, expectedDraftRevision, decision: 'approve'});
+    await session.load(id);
+  };
+  await approve();
+  const approved = await store.draft(id);
+  await session.commitAndReload(() => session.publish());
+  const published = store.head();
+  await store.restore({id, targetRevision: initial, expectedRevision: published});
+  await session.load(id);
+  const restored = store.head();
+  await assert.rejects(session.publish(), {code: 'STALE_DRAFT'});
+  await assert.rejects(store.publish({id, expectedRevision: restored, expectedDraftRevision: approved.draftRevision}),
+    {code: 'VERSION_CONFLICT', status: 409});
+  assert.equal(store.head(), restored);
+  assert.equal(session.text, approved.content);
+  await session.save();
+  const revised = await store.draft(id);
+  assert.notEqual(revised.draftRevision, approved.draftRevision);
+  assert.deepEqual(revised.reviewEvents.slice(0, -1), approved.reviewEvents);
+  await assert.rejects(session.publish(), {code: 'REVIEW_REQUIRED', status: 409});
+  await approve();
+  await session.commitAndReload(() => session.publish());
+  assert.equal(store.text(id), approved.content);
+  assert.deepEqual((await store.history({id})).versions.map(v => v.revision), [store.head(), restored, published, initial]);
+});

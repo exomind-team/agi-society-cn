@@ -106,11 +106,21 @@
     return rows;
   }
 
-  function createHttpAdapter(fetcher = fetch) {
+  // Resolve an API path to an absolute URL that never inherits credentials.
+  // When a page is opened as https://user:pass@host/path/, relative fetch URLs
+  // resolve against a base that contains credentials and fetch() throws.
+  function apiUrl(path, loc = globalThis.location) {
+    if (!loc || typeof loc.origin !== 'string' || !loc.origin) return path;
+    const name = String(path).replace(/^\.?\//, '');
+    const dir = loc.pathname.endsWith('/') ? loc.pathname : loc.pathname.replace(/[^/]*$/, '');
+    return `${loc.origin}${dir}${name}`;
+  }
+
+  function createHttpAdapter(fetcher = fetch, loc = globalThis.location) {
     return {
-      async list() { return request('/api/pages'); },
+      async list() { return request(apiUrl('api/pages', loc)); },
       async action(action, args = {}) {
-        return request('/api/action', {
+        return request(apiUrl('api/action', loc), {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({action, ...args})
@@ -212,6 +222,13 @@
       this.mutationOutcomeUnknown = false;
     }
     get dirty() { return this.text !== this.savedText; }
+    get draftRelation() {
+      const draft = this.page?.draft;
+      if (!draft) return 'none';
+      if (draft.content === this.page.content) return 'matching';
+      if (draft.stale || draft.baseRevision !== this.page.revision) return 'stale';
+      return 'current';
+    }
     assertWritable() {
       if (this.reconcileRequired) throw Object.assign(new Error('请先载入最新版确认写入结果，不要重复提交。'), {code: 'RECONCILE_REQUIRED'});
     }
@@ -237,6 +254,7 @@
           expectedDraftRevision: this.page.draft?.draftRevision ?? null
         });
       } catch (error) {
+        if (gen !== this.generation) return false;
         if (!error.status || error.status >= 500) {
           this.reconcileRequired = true;
           this.mutationOutcomeUnknown = true;
@@ -252,6 +270,8 @@
       this.assertWritable();
       if (this.dirty) throw Error('请先保存当前修改，再发布。');
       if (!this.page?.draft) throw Error('没有待发布草稿');
+      if (this.draftRelation === 'matching') throw Object.assign(new Error('草稿与正式内容相同，无需重复确认。'), {code: 'NO_CHANGES'});
+      if (this.draftRelation === 'stale') throw Object.assign(new Error('草稿基于旧正式版本，请查看变化后保存新修订。'), {code: 'STALE_DRAFT'});
       return this.adapter.action('publish', {
         id: this.page.id, expectedRevision: this.page.revision,
         expectedDraftRevision: this.page.draft.draftRevision
@@ -264,6 +284,7 @@
       try {
         result = await mutation();
       } catch (error) {
+        if (error.code === 'STALE_DRAFT' || error.code === 'NO_CHANGES') throw error;
         if (!error.status || error.status >= 500) {
           this.reconcileRequired = true;
           this.mutationOutcomeUnknown = true;
@@ -281,5 +302,5 @@
       }
     }
   }
-  return {changedLines, lineDiff, diffStats, createHttpAdapter, createDemoAdapter, Session};
+  return {changedLines, lineDiff, diffStats, apiUrl, createHttpAdapter, createDemoAdapter, Session};
 });

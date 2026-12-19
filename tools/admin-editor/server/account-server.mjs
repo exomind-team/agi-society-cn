@@ -17,7 +17,8 @@ const WEB_FILES = new Map([
   ["/", "account.html"],
   ["/index.html", "account.html"],
   ["/account.html", "account.html"],
-  ["/styles.css", "styles.css"]
+  ["/styles.css", "styles.css"],
+  ["/account.js", "account.js"]
 ]);
 
 function json(res, status, value) {
@@ -73,7 +74,7 @@ export function createAccountHandler({
     if (req.method === "GET" && WEB_FILES.has(req.url)) {
       const file = path.join(WEB_ROOT, WEB_FILES.get(req.url));
       const content = await fs.readFile(file);
-      const type = file.endsWith(".css") ? "text/css" : "text/html";
+      const type = file.endsWith(".css") ? "text/css" : file.endsWith(".js") ? "text/javascript" : "text/html";
       res.writeHead(200, {
         "Content-Type": `${type}; charset=utf-8`,
         "Cache-Control": "no-store",

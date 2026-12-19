@@ -140,7 +140,7 @@ async function run() {
     await page.locator('#publish').click();
     await page.waitForSelector('#dialog[open]');
     await page.locator('#dialog-confirm').click();
-    await page.getByText(/正式内容版本已保存/).waitFor({ timeout: 15000 });
+    await page.getByText(/本机内容版本已保存.*网站尚未更新.*未对外同步/).waitFor({ timeout: 15000 });
     loaded = await readPage(id);
     record('approved-version-commits-locally', loaded.status === 200 && loaded.body.revision !== baseRevision
       && loaded.body.draft?.status === 'matches-published');
@@ -159,8 +159,28 @@ async function run() {
       && loaded.body.draft?.reviewStatus === 'approved'
       && (await page.locator('#editor').inputValue()) === revisedText
       && await page.locator('#publish').isDisabled());
-    record('approved-status-survives-reload', await page.locator('#review-status').textContent().then(t => t.includes('已写入本地正式版本')));
+    record('approved-status-survives-reload', await page.locator('#review-status').textContent().then(t => t.includes('草稿与正式内容相同') && !t.includes('可确认')));
     await screenshot('04-local-version');
+
+    await page.locator('#history').click();
+    await page.locator('.version-row button').last().click();
+    await page.getByText('历史内容预览', { exact: true }).waitFor();
+    await page.locator('#dialog-confirm').click();
+    await page.getByText(/已从历史恢复并创建本机内容版本/).waitFor();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForReviewStatus('旧正式版本');
+    const restored = (await readPage(id)).body;
+    record('restored-approval-only-historical', restored.draft.stale && restored.draft.reviewStatus === 'approved'
+      && restored.draft.draftRevision === approvedDraftRevision && restored.content !== revisedText
+      && await editor.inputValue() === revisedText && await page.locator('#publish').isDisabled()
+      && await page.locator('#review-submit').isDisabled() && await page.locator('#save').isEnabled());
+    await page.locator('#save').click();
+    await page.locator('#dialog-confirm').click();
+    await page.getByText(/草稿已保存到本机内容服务/).waitFor();
+    const rebased = (await readPage(id)).body;
+    record('new-revision-needs-review', rebased.draft.baseRevision === restored.revision
+      && rebased.draft.draftRevision !== approvedDraftRevision && rebased.draft.reviewStatus === 'draft'
+      && await page.locator('#publish').isDisabled() && await page.locator('#review-submit').isEnabled());
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     record('desktop-no-horizontal-overflow', !overflow);

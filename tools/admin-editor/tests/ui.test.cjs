@@ -2,11 +2,31 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 test('changes preserve dangerous text without markup rendering',()=>{assert.deepEqual(C.changedLines('a\nb\nz','a\n<script>x</script>\nz'),[{kind:'removed',line:2,text:'b'},{kind:'added',line:2,text:'<script>x</script>'}]);assert.deepEqual(C.changedLines('x','x'),[]);});
 test('demo save is separate from canonical content and publish is explicit',async()=>{const a=C.createDemoAdapter(),s=new C.Session(a);await s.load('wiki/about.md');const original=s.page.content;s.text='Changed';await s.save();assert.equal((await a.action('read',{id:s.page.id})).content,original);assert.equal(s.dirty,false);await s.publish();assert.equal((await a.action('read',{id:s.page.id})).content,'Changed');});
 test('unsaved edits cannot publish',async()=>{const s=new C.Session(C.createDemoAdapter());await s.load('wiki/about.md');s.text='new';await assert.rejects(s.publish(),/先保存/);});
+test('known matching and stale drafts never reach the publish adapter', async () => {
+  const base = C.createDemoAdapter();
+  let publishes = 0;
+  const session = new C.Session({action(action, args) {
+    if (action === 'publish') publishes++;
+    return base.action(action, args);
+  }});
+  const id = 'wiki/about.md';
+  await session.load(id);
+  session.text = 'new';
+  await session.save();
+  await session.commitAndReload(() => session.publish());
+  await assert.rejects(session.commitAndReload(() => session.publish()), {code: 'NO_CHANGES'});
+  assert.equal(session.reconcileRequired, false);
+  await base.action('restore', {id, targetRevision: '1', expectedRevision: session.page.revision});
+  await session.load(id);
+  await assert.rejects(session.commitAndReload(() => session.publish()), {code: 'STALE_DRAFT'});
+  assert.equal(session.reconcileRequired, false);
+  assert.equal(publishes, 1);
+});
 test('two editor stale draft rejected, text preserved',async()=>{const a=C.createDemoAdapter(),s=new C.Session(a),t=new C.Session(a);await s.load('wiki/about.md');await t.load('wiki/about.md');s.text='s';t.text='t';await s.save();await assert.rejects(t.save(),e=>e.code==='DRAFT_CONFLICT');assert.equal(t.text,'t');assert.equal(t.dirty,true);});
 test('two editor stale published revision rejected',async()=>{const a=C.createDemoAdapter(),s=new C.Session(a),t=new C.Session(a);await s.load('wiki/about.md');await t.load('wiki/meeting.md');s.text='s';await s.save();await s.publish();t.text='t';await assert.rejects(t.save(),e=>e.code==='CONFLICT');});
 test('restore creates new revision and does not delete previous history',async()=>{const a=C.createDemoAdapter(),s=new C.Session(a);await s.load('wiki/about.md');const old=s.page.content;s.text='new';await s.save();await s.publish();await a.action('restore',{id:s.page.id,targetRevision:'1',expectedRevision:'2'});assert.equal((await a.action('read',{id:s.page.id})).content,old);assert.equal((await a.action('history',{id:s.page.id})).versions.length,3);});
 test('HTTP errors carry conflict code and safe message',async()=>{const a=C.createHttpAdapter(async()=>({ok:false,status:409,json:async()=>({error:{code:'CONFLICT',message:'changed'}})}));await assert.rejects(a.action('read',{id:'x'}),e=>e.code==='CONFLICT'&&e.status===409);});
-test('HTTP adapter posts same-origin JSON only',async()=>{let call;const a=C.createHttpAdapter(async(...args)=>(call=args,{ok:true,json:async()=>({})}));await a.action('read',{id:'wiki/about.md'});assert.equal(call[0],'/api/action');assert.equal(call[1].headers['Content-Type'],'application/json');assert.deepEqual(JSON.parse(call[1].body),{action:'read',id:'wiki/about.md'});});
+test('HTTP adapter posts same-origin JSON only',async()=>{let call;const a=C.createHttpAdapter(async(...args)=>(call=args,{ok:true,json:async()=>({})}),{origin:'https://example.test',pathname:'/'});await a.action('read',{id:'wiki/about.md'});assert.equal(call[0],'https://example.test/api/action');assert.equal(call[1].headers['Content-Type'],'application/json');assert.deepEqual(JSON.parse(call[1].body),{action:'read',id:'wiki/about.md'});});
 test('late page read cannot overwrite newer selected page',async()=>{let resolve;const a={action:(act,{id})=>id==='a'?new Promise(r=>resolve=r):Promise.resolve({id,content:'b',revision:'1',draft:null})},s=new C.Session(a);const p=s.load('a');await s.load('b');resolve({id:'a',content:'a',revision:'1',draft:null});assert.equal(await p,false);assert.equal(s.page.id,'b');});
 test('edits during async save are still dirty',async()=>{let resolve;const s=new C.Session({action:()=>new Promise(r=>resolve=r)});s.page={id:'a',revision:'1',draft:null};s.text='first';const p=s.save();s.text='later';resolve({id:'a',content:'first',baseRevision:'1',draftRevision:'1'});await p;assert.equal(s.savedText,'first');assert.equal(s.text,'later');assert.equal(s.dirty,true);});
 test('markup safety and progressive states structural checks',()=>{const app=fs.readFileSync('web/app.js','utf8'),html=fs.readFileSync('web/index.html','utf8');assert.doesNotMatch(app,/innerHTML\s*=/);assert.match(app,/textContent\s*=\s*result.content/);assert.match(html,/role="status" aria-live="polite" hidden/);assert.match(html,/id="conflict".*hidden/);assert.match(app,/e\.isComposing/);assert.match(app,/网站尚未更新/);assert.match(html,/确认正式版本/);});

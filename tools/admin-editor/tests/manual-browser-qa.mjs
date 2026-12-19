@@ -86,13 +86,14 @@ async function run() {
     log('diff-view', added > 0 && removed > 0 ? 'PASS' : 'FAIL', `+${added} / -${removed} rows`)
     await shot(page, 'diff-view')
 
-    // 5. Plain-text preview must not execute markup
+    // 5. The protected text may be wrapped in a Markdown paragraph.
     await page.click('[data-view="preview"]')
     await page.waitForTimeout(200)
     const previewText = await text(page, '#preview')
-    const previewHtml = await page.locator('#preview').innerHTML()
-    log('plain-text-preview', !/<[a-z]/i.test(previewHtml) ? 'PASS' : 'FAIL',
-      'preview renders text nodes only')
+    const plain = await page.locator('#preview').evaluate(node =>
+      [...node.querySelectorAll('*')].every(child => child.tagName === 'P' && child.attributes.length === 0))
+    log('plain-text-preview', plain && previewText === edited ? 'PASS' : 'FAIL',
+      'only unadorned paragraph wrappers around the protected text')
     log('preview-matches-editor', previewText.includes('本机浏览器验收') ? 'PASS' : 'FAIL')
     await shot(page, 'preview-view')
     await page.click('[data-view="edit"]')
@@ -106,9 +107,9 @@ async function run() {
       'dialog states website publish is not connected')
     await shot(page, 'publish-dialog')
     await page.click('#dialog-confirm')
-    await page.waitForFunction(() => document.getElementById('notice')?.textContent?.includes('正式内容版本已保存'), null, { timeout: 15000 })
+    await page.waitForFunction(() => document.getElementById('notice')?.textContent?.includes('本机内容版本已保存'), null, { timeout: 15000 })
     const publishNotice = await text(page, '#notice')
-    log('publish-local-version', /正式内容版本已保存/.test(publishNotice) ? 'PASS' : 'FAIL', publishNotice)
+    log('publish-local-version', /本机内容版本已保存.*网站尚未更新.*未对外同步/.test(publishNotice) ? 'PASS' : 'FAIL', publishNotice)
     const afterPublish = await (await fetch(`${BASE}/api/pages`)).json()
     log('publish-changed-revision', afterPublish.revision !== beforePublish.revision ? 'PASS' : 'FAIL',
       `${beforePublish.revision.slice(0, 8)} -> ${afterPublish.revision.slice(0, 8)}`)
@@ -123,8 +124,14 @@ async function run() {
     const versionRows = await page.locator('.version-row').count()
     log('history-list', versionRows >= 2 ? 'PASS' : 'FAIL', `${versionRows} versions listed`)
     await shot(page, 'history-dialog')
-    await page.click('#dialog .dialog-actions button[value="cancel"]')
-    await page.waitForFunction(() => !document.getElementById('dialog')?.open, null, { timeout: 5000 })
+    await page.locator('.version-row button').last().click()
+    await page.getByText('历史内容预览', { exact: true }).waitFor()
+    await page.click('#dialog-confirm')
+    await page.waitForFunction(() => document.getElementById('notice').textContent.includes('已从历史恢复'))
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await page.waitForSelector('#editor:not([disabled])')
+    log('restored-draft-blocked', (await editor.inputValue()) === edited && await page.locator('#publish').isDisabled()
+      && await page.locator('#save').isEnabled() && (await text(page, '#state')).includes('旧正式版本') ? 'PASS' : 'FAIL')
 
     // 8. Second tab: stale published revision must be refused, input retained.
     //    Tab 1 has already published, so tab 1's draft is based on a superseded revision.
