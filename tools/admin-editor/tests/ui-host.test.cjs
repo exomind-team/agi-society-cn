@@ -43,7 +43,7 @@ const settle = async () => {
   for (let n = 0; n < 5; n++) await new Promise(resolve => setImmediate(resolve));
 };
 async function host({readOnly = false, afterMutationReadFails = false, reviewWorkflow = false,
-  adapter = Core.createDemoAdapter(), timers = {setTimeout, clearTimeout}} = {}) {
+  adapter = Core.createDemoAdapter(), timers = {setTimeout, clearTimeout}, storage = memoryStorage()} = {}) {
   let failedRead = false, mutations = 0;
   const nodes = new Map();
   const node = id => {
@@ -89,15 +89,17 @@ async function host({readOnly = false, afterMutationReadFails = false, reviewWor
   };
   const context = {
     document, window: {addEventListener() {}}, EditorCore: Core, EditorMarkdown: Markdown,
-    Blob, URL, ...timers, localStorage: memoryStorage(), fetch
+    Blob, URL, ...timers, localStorage: storage, fetch
   };
   context.window.EditorMarkdown = Markdown;
+  const downloads = [];
+  context.URL = {createObjectURL: blob => (downloads.push(blob), 'blob:local-test'), revokeObjectURL() {}};
   // Ensure adapter closes over this injected transport, not Node's global fetch.
   context.EditorCore = {...Core, createHttpAdapter: () => Core.createHttpAdapter(fetch, { origin: 'http://127.0.0.1:0', pathname: '/' })};
   vm.runInNewContext(fs.readFileSync('web/app.js', 'utf8'), context);
   await settle();
   return {
-    node, tabs, document, get mutations() { return mutations; },
+    node, tabs, document, downloads, storage, get mutations() { return mutations; },
     get dialogCloseEvents() { return dialogCloseEvents; },
     async input(text) { node('editor').value = text; node('editor').listeners.input(); await settle(); },
     async confirm() {
@@ -159,6 +161,32 @@ test('conflict followed by abandoning a page cannot restore the rejected local d
   await loser.confirm();
   assert.equal(loser.node('editor').value, '另一窗口的新稿');
   assert.notEqual(loser.node('editor').value, '冲突窗口的旧稿');
+});
+
+test('reloading after conflict keeps the losing copy blocked and downloadable until server reload', async () => {
+  const adapter = Core.createDemoAdapter();
+  const storage = memoryStorage();
+  const winner = await host({adapter});
+  const loser = await host({adapter, storage});
+  await winner.input('另一窗口的新稿');
+  await winner.node('save').click();
+  await loser.input('刷新后仍需保留的冲突稿');
+  await loser.node('save').click();
+  const persisted = JSON.parse(storage.getItem('agi-admin-editor:autosave'));
+  assert.equal(persisted.blockedByConflict, true);
+  const reopened = await host({adapter, storage});
+  assert.equal(reopened.node('editor').value, '另一窗口的新稿');
+  assert.match(reopened.node('state').textContent, /版本发生冲突/);
+  assert.equal(reopened.node('conflict').hidden, false);
+  assert.equal(reopened.node('save').disabled, true);
+  assert.equal(reopened.node('publish').disabled, true);
+  reopened.node('download-local').click();
+  assert.equal(await reopened.downloads[0].text(), '刷新后仍需保留的冲突稿');
+  reopened.node('reload').click();
+  await reopened.confirm();
+  assert.equal(reopened.node('editor').value, '另一窗口的新稿');
+  assert.equal(storage.getItem('agi-admin-editor:autosave'), null);
+  assert.equal(reopened.node('conflict').hidden, true);
 });
 
 test('autosave keeps later edits queued until the first write finishes', async () => {

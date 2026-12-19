@@ -576,10 +576,25 @@
     $('notice').hidden = !text;
   }
 
+  function readLocalDraft() {
+    try { return JSON.parse(localStorage.getItem(LOCAL_KEY)); } catch { return null; }
+  }
+
+  function persistConflictMarker() {
+    if (!session.page) return;
+    try {
+      const saved = readLocalDraft();
+      if (saved?.id === session.page.id && saved.text === session.text) {
+        localStorage.setItem(LOCAL_KEY, JSON.stringify({...saved, blockedByConflict: true}));
+      }
+    } catch { /* storage may be unavailable */ }
+  }
+
   function fail(error) {
     if (/CONFLICT/.test(error.code || '') || error.status === 409) {
       conflictRequiresReload = true;
       blockedLocalDraftId = session.page?.id || blockedLocalDraftId;
+      persistConflictMarker();
     }
     notice(session.mutationOutcomeUnknown
       ? '未能确认写入结果。输入仍保留；请先载入最新版核对，不要重复提交。'
@@ -878,8 +893,10 @@
   function saveLocalDraft() {
     if (!session.page) return;
     try {
+      const previous = readLocalDraft();
       localStorage.setItem(LOCAL_KEY, JSON.stringify({
-        id: session.page.id, text: session.text, at: new Date().toISOString()
+        id: session.page.id, text: session.text, at: new Date().toISOString(),
+        blockedByConflict: conflictRequiresReload || (previous?.id === session.page.id && previous.blockedByConflict === true)
       }));
     } catch { /* storage may be unavailable; server autosave is separate */ }
   }
@@ -904,12 +921,28 @@
       const raw = localStorage.getItem(LOCAL_KEY);
       if (!raw) return;
       const saved = JSON.parse(raw);
+      if (saved?.id === session.page.id && saved.blockedByConflict === true) {
+        blockedLocalDraftId = session.page.id;
+        conflictRequiresReload = true;
+        $('conflict').hidden = false;
+        notice('浏览器仍保留并发冲突的本机草稿；编辑框显示服务器版本。请先下载本机副本再对照处理。', true);
+        return;
+      }
       if (saved?.id === session.page.id && typeof saved.text === 'string' && saved.text !== session.text) {
         notice(`检测到本地未提交的修改（${new Date(saved.at).toLocaleString()}）。已恢复到编辑框；如不需要请撤销。`);
         session.text = saved.text;
         $('editor').value = saved.text;
       }
     } catch { /* ignore malformed local data */ }
+  }
+
+  function restoreConflictState() {
+    const saved = readLocalDraft();
+    if (saved?.id !== session.page?.id || saved.blockedByConflict !== true) return;
+    blockedLocalDraftId = session.page.id;
+    conflictRequiresReload = true;
+    $('conflict').hidden = false;
+    notice('浏览器仍保留并发冲突的本机草稿；编辑框显示服务器版本。请先下载本机副本再对照处理。', true);
   }
 
   function scheduleAutosave() {
@@ -1105,11 +1138,14 @@
   }
 
   function download() {
-    const blob = new Blob([session.text], {type: 'text/plain;charset=utf-8'});
+    const saved = readLocalDraft();
+    const localText = blockedLocalDraftId === session.page?.id && saved?.id === session.page.id && typeof saved.text === 'string'
+      ? saved.text : session.text;
+    const blob = new Blob([localText], {type: 'text/plain;charset=utf-8'});
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = '未保存的正文.txt';
+    a.download = blockedLocalDraftId === session.page?.id ? '冲突中的本机正文.txt' : '未保存的正文.txt';
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -1205,6 +1241,7 @@
       await session.load(pages[0].id);
       $('title').textContent = pages[0].title;
       $('editor').value = session.text;
+      restoreConflictState();
       renderPages();
     } else {
       notice('当前没有允许编辑的页面。');
