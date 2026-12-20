@@ -1,6 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateEditableMarkdown, isAllowedLinkTarget } from '../server/content-policy.mjs';
+import markdown from '../web/markdown.js';
+
+test('preview and storage reject control characters inside an executable scheme', () => {
+  for (const target of ['java\nscript:void', 'Jav\taScript:void', 'Da\r\nta:text/plain,x', 'vb\rscript:void']) {
+    const input = `[说明](${target})`;
+    assert.match(validateEditableMarkdown(input), /协议/);
+    assert.equal(isAllowedLinkTarget(target), false);
+    assert.equal(markdown.isSafeHref(target), false);
+    assert.equal(markdown.render(input)[0].children[0].type, 'text');
+  }
+  assert.equal(markdown.render('[资料](https://example.org/wiki)')[0].children[0].type, 'link');
+});
 
 test('body horizontal rule is allowed', () => {
   assert.equal(validateEditableMarkdown('# 标题\n\n第一行\n---\n第三行\n'), null);

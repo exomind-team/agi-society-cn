@@ -16,6 +16,8 @@
   const RELATIVE = /^(?:[/#]|\.{1,2}\/)/;
 
   function isSafeHref(href) {
+    // Browsers discard ASCII tabs and newlines while parsing a URL.
+    if (/[\x00-\x1f\x7f]/.test(href)) return false;
     const value = String(href || '').trim();
     if (!value) return false;
     if (ALLOWED_SCHEME.test(value)) return true;
@@ -77,7 +79,7 @@
       const line = lines[i];
       if (isBlank(line)) { i++; continue; }
 
-      const fence = /^\s*(```|~~~)\s*([\w+-]*)\s*$/.exec(line);
+      const fence = /^\s*(```|~~~)\s*([\w+-]*)/.exec(line);
       if (fence) {
         const marker = fence[1];
         const lang = fence[2] || '';

@@ -2,6 +2,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const M = require('../web/markdown.js');
 
+test('fenced code with a filename consumes the opening line and preserves the following paragraph', () => {
+  const blocks = M.render('```js title="demo.js"\nconst x = 1;\n```\n正文');
+  assert.deepEqual(blocks.map(block => block.type), ['codeblock', 'paragraph']);
+  assert.equal(blocks[0].value, 'const x = 1;');
+});
+
 test('headings, paragraphs, lists, quotes, code, hr', () => {
   const blocks = M.render('# 标题\n\n段落一\n\n- 甲\n- 乙\n\n> 引用\n\n```js\nconst x = 1;\n```\n\n---\n');
   assert.deepEqual(blocks.map(b => b.type), [

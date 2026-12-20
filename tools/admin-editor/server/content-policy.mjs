@@ -28,11 +28,12 @@ export function validateEditableMarkdown(text) {
   if (VUE_INTERPOLATION.test(text)) return "正文不能包含 Vue 插值 {{ }}。";
   if (MODULE_LINE.test(text)) return "正文不能包含 import/export 模块语法。";
   if (RAW_HTML.test(text)) return "正文不能包含原始 HTML 标签；如需组件或页面结构，请交给维护者。";
-  if (EXECUTABLE_LINK.test(text)) return "链接不能使用 javascript:/data:/vbscript: 协议。";
+  if (EXECUTABLE_LINK.test(text.replace(/[\t\r\n]/g, ''))) return "链接不能使用 javascript:/data:/vbscript: 协议。";
   return null;
 }
 
 export function isAllowedLinkTarget(url) {
+  if (/[\x00-\x1f\x7f]/.test(url)) return false;
   const value = String(url || "").trim();
   if (!value) return false;
   if (/^(?:https?:|mailto:)/i.test(value)) return true;

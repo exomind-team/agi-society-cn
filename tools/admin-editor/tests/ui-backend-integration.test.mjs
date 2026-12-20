@@ -54,9 +54,14 @@ test('restoring a version preserves past approval but requires a fresh review to
   };
   await approve();
   const approved = await store.draft(id);
+  await assert.rejects(store.restore({id, targetRevision: initial, expectedRevision: initial, expectedDraftRevision: approved.draftRevision}),
+    {code: 'REVIEW_REQUIRED', status: 409});
+  assert.equal(store.head(), initial);
   await session.commitAndReload(() => session.publish());
   const published = store.head();
-  await store.restore({id, targetRevision: initial, expectedRevision: published});
+  await assert.rejects(store.restore({id, targetRevision: initial, expectedRevision: published, expectedDraftRevision: 'other'}),
+    {code: 'DRAFT_CONFLICT', status: 409});
+  await store.restore({id, targetRevision: initial, expectedRevision: published, expectedDraftRevision: approved.draftRevision});
   await session.load(id);
   const restored = store.head();
   await assert.rejects(session.publish(), {code: 'STALE_DRAFT'});

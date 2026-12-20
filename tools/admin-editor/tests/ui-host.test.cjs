@@ -42,8 +42,9 @@ function memoryStorage() {
 const settle = async () => {
   for (let n = 0; n < 5; n++) await new Promise(resolve => setImmediate(resolve));
 };
-async function host({readOnly = false, afterMutationReadFails = false, reviewWorkflow = false,
-  adapter = Core.createDemoAdapter(), timers = {setTimeout, clearTimeout}, storage = memoryStorage()} = {}) {
+async function host({readOnly = false, afterMutationReadFails = false, reviewWorkflow = false, demo = false,
+  adapter = Core.createDemoAdapter(), timers = {setTimeout, clearTimeout}, storage = memoryStorage(),
+  sharedStorage = memoryStorage(), pathname = '/'} = {}) {
   let failedRead = false, mutations = 0;
   const nodes = new Map();
   const node = id => {
@@ -56,7 +57,7 @@ async function host({readOnly = false, afterMutationReadFails = false, reviewWor
     return el;
   });
   const document = {
-    body: {dataset: {}},
+    body: {dataset: {demo: String(demo)}},
     getElementById: node,
     createElement: tag => new Element(tag),
     createTextNode: text => Object.assign(new Element('#text'), {nodeType: 3, textContent: text}),
@@ -89,7 +90,7 @@ async function host({readOnly = false, afterMutationReadFails = false, reviewWor
   };
   const context = {
     document, window: {addEventListener() {}}, EditorCore: Core, EditorMarkdown: Markdown,
-    Blob, URL, ...timers, localStorage: storage, fetch
+    Blob, URL, ...timers, location: {pathname}, localStorage: sharedStorage, sessionStorage: storage, fetch
   };
   context.window.EditorMarkdown = Markdown;
   const downloads = [];
@@ -163,6 +164,34 @@ test('conflict followed by abandoning a page cannot restore the rejected local d
   assert.notEqual(loser.node('editor').value, '冲突窗口的旧稿');
 });
 
+test('static demo never touches browser storage; abandoning a page actually discards its edits', async () => {
+  const accesses = [];
+  const forbidden = new Proxy({}, {get(_, prop) { accesses.push(prop); throw Error('unexpected storage'); }});
+  const h = await host({demo: true, storage: forbidden, sharedStorage: forbidden});
+  const original = h.node('editor').value;
+  await h.input('演示中的一次性输入');
+  h.node('pages').children[1].click();
+  await h.confirm();
+  h.node('pages').children[0].click();
+  await settle();
+  assert.equal(h.node('editor').value, original);
+  await h.input('一次性草稿');
+  await h.node('save').click();
+  assert.deepEqual(accesses, []);
+});
+
+test('server mode: switching after explicit discard cannot resurrect unsaved input', async () => {
+  const h = await host();
+  const original = h.node('editor').value;
+  await h.input('放弃本次修改');
+  h.node('pages').children[1].click();
+  await h.confirm();
+  h.node('pages').children[0].click();
+  await settle();
+  assert.equal(h.node('editor').value, original);
+  assert.equal(h.node('save').disabled, true);
+});
+
 test('reloading after conflict keeps the losing copy blocked and downloadable until server reload', async () => {
   const adapter = Core.createDemoAdapter();
   const storage = memoryStorage();
@@ -172,10 +201,12 @@ test('reloading after conflict keeps the losing copy blocked and downloadable un
   await winner.node('save').click();
   await loser.input('刷新后仍需保留的冲突稿');
   await loser.node('save').click();
-  const persisted = JSON.parse(storage.getItem('agi-admin-editor:autosave'));
-  assert.equal(persisted.blockedByConflict, true);
+  const otherTab = await host({adapter});
+  await otherTab.input('独立标签页继续录入');
+  await otherTab.node('save').click();
   const reopened = await host({adapter, storage});
-  assert.equal(reopened.node('editor').value, '另一窗口的新稿');
+  assert.equal(reopened.node('editor').value, '独立标签页继续录入');
+  assert.equal(reopened.node('editor').readOnly, true);
   assert.match(reopened.node('state').textContent, /版本发生冲突/);
   assert.equal(reopened.node('conflict').hidden, false);
   assert.equal(reopened.node('save').disabled, true);
@@ -184,9 +215,30 @@ test('reloading after conflict keeps the losing copy blocked and downloadable un
   assert.equal(await reopened.downloads[0].text(), '刷新后仍需保留的冲突稿');
   reopened.node('reload').click();
   await reopened.confirm();
-  assert.equal(reopened.node('editor').value, '另一窗口的新稿');
-  assert.equal(storage.getItem('agi-admin-editor:autosave'), null);
+  assert.equal(reopened.node('editor').value, '独立标签页继续录入');
+  assert.equal(reopened.node('editor').readOnly, false);
   assert.equal(reopened.node('conflict').hidden, true);
+  const again = await host({adapter, storage});
+  assert.equal(again.node('conflict').hidden, true);
+});
+
+test('unsent edits are isolated by editor path and never rebased automatically on a newer draft', async () => {
+  const adapter = Core.createDemoAdapter();
+  const storage = memoryStorage();
+  const tab = await host({adapter, storage, pathname:'/plain/'});
+  await tab.input('来不及保存的文字');
+  const other = await host({adapter, storage, pathname:'/review/'});
+  assert.notEqual(other.node('editor').value, '来不及保存的文字');
+  const reopened = await host({adapter, storage, pathname:'/plain/index.html'});
+  assert.equal(reopened.node('editor').value, '来不及保存的文字');
+  await other.input('另一位作者的修订');
+  await other.node('save').click();
+  const later = await host({adapter, storage, pathname:'/plain/'});
+  assert.equal(later.node('editor').value, '另一位作者的修订');
+  assert.equal(later.node('save').disabled, true);
+  later.node('download-local').click();
+  assert.equal(await later.downloads[0].text(), '来不及保存的文字');
+  await tab.node('save').click(); // cancel the simulated tab's pending timer
 });
 
 test('autosave keeps later edits queued until the first write finishes', async () => {
@@ -214,6 +266,8 @@ test('autosave keeps later edits queued until the first write finishes', async (
   assert.equal(h.node('autosave-state').textContent, '正在自动保存…');
   await h.input('第二版');
   assert.equal(h.node('save').disabled, true);
+  assert.equal(h.node('pages').children[1].disabled, true);
+  assert.equal(h.node('history').disabled, true);
   release();
   await firstSave;
   await settle();
@@ -242,6 +296,53 @@ test('confirm submit commits even when the host emits no dialog close event', as
 test('review message box is visible while editing', async () => {
   const h = await host({reviewWorkflow: true});
   assert.equal(h.node('review-message-box').hidden, false);
+});
+
+for (const reviewStatus of ['in-review', 'approved']) {
+  test(`${reviewStatus} draft pauses autosave and requires confirmation for another revision`, async () => {
+    const base = Core.createDemoAdapter();
+    const id = 'wiki/about.md';
+    const draft = await base.action('saveDraft', {id, content:'受审修订', baseRevision:'1', expectedDraftRevision:null});
+    const timers = new Set();
+    const h = await host({reviewWorkflow:true, timers:{
+      setTimeout(fn) { timers.add(fn); return fn; }, clearTimeout(fn) { timers.delete(fn); }
+    }, adapter:{list:base.list, async action(action, args) {
+      const result = await base.action(action, args);
+      if (action === 'read') Object.assign(result.draft, {reviewStatus, reviewRevision:draft.draftRevision});
+      return result;
+    }}});
+    await h.input('修订后的文字');
+    assert.equal(timers.size, 0);
+    assert.equal(h.node('review-submit').disabled, true);
+    await h.node('save').click();
+    assert.match(h.node('dialog-title').textContent, /审核失效/);
+    assert.equal((await base.action('read', {id})).draft.draftRevision, draft.draftRevision);
+    await h.confirm();
+    assert.equal((await base.action('read', {id})).draft.content, '修订后的文字');
+    assert.equal(h.node('publish').disabled, true);
+  });
+}
+
+test('closing help reschedules an autosave that expired while the dialog was open', async () => {
+  const timers = new Set();
+  const adapter = Core.createDemoAdapter();
+  const h = await host({adapter, timers:{
+    setTimeout(fn) { timers.add(fn); return fn; }, clearTimeout(fn) { timers.delete(fn); }
+  }});
+  const fire = async () => {
+    const [next] = timers;
+    timers.delete(next);
+    next();
+    await settle();
+  };
+  await h.input('帮助关闭后保存');
+  h.node('help').click();
+  await fire();
+  assert.equal((await adapter.action('read', {id:'wiki/about.md'})).draft, null);
+  h.node('dialog').close();
+  h.node('dialog').listeners.close();
+  await fire();
+  assert.equal((await adapter.action('read', {id:'wiki/about.md'})).draft.content, '帮助关闭后保存');
 });
 
 test('editor help contains the teacher and mentor title rule', async () => {  const h = await host();

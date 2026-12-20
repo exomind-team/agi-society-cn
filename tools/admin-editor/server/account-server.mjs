@@ -7,7 +7,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  apr1, verifyPassword, parseHtpasswd, formatHtpasswd, checkPasswordPolicy
+  apr1, verifyPassword, checkPasswordPolicy
 } from "./password.mjs";
 
 const WEB_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../web");
@@ -47,10 +47,12 @@ function basicCredentials(req) {
 export function createAccountHandler({
   htpasswdPath,
   adminUser = "admin",
+  origin,
   onChanged = null,
   now = () => Date.now()
 } = {}) {
   if (!htpasswdPath) throw new Error("htpasswdPath is required");
+  const expected = origin ? new URL(origin) : null;
   const ingress = new Map();
 
   function rateLimited(ip) {
@@ -62,12 +64,13 @@ export function createAccountHandler({
     return fresh.length > MAX_INGRESS_PER_MINUTE;
   }
 
-  async function readHash() {
-    const text = await fs.readFile(htpasswdPath, "utf8");
-    return parseHtpasswd(text).get(adminUser) || null;
-  }
-
   return async function handle(req, res) {
+    if ((expected && req.headers.host !== expected.host)
+      || (req.headers.origin && expected && req.headers.origin !== expected.origin)
+      || (req.method === 'POST' && expected && !req.headers.origin)
+      || (req.method === 'POST' && req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')) {
+      return json(res, 403, {error: {code: 'ORIGIN_DENIED', message: '需要同源请求。'}});
+    }
     const ip = req.socket.remoteAddress || "unknown";
     if (rateLimited(ip)) return json(res, 429, { error: { code: "RATE_LIMITED", message: "请求过于频繁，请稍后再试。" } });
 
@@ -114,32 +117,46 @@ export function createAccountHandler({
     const policy = checkPasswordPolicy(credentials.password, body?.newPassword, body?.confirmPassword);
     if (policy) return json(res, 400, { error: { code: "PASSWORD_POLICY", message: policy } });
 
-    const currentHash = await readHash();
-    if (!currentHash || !verifyPassword(credentials.password, currentHash)) {
-      return json(res, 401, { error: { code: "BAD_CURRENT_PASSWORD", message: "当前密码不正确。" } });
-    }
-
-    const nextText = formatHtpasswd(new Map([[adminUser, apr1(body.newPassword)]]));
-    // Write into the same directory and rename, so Nginx never reads a partial file.
-    // (A single-file bind mount cannot be renamed over; the deployment mounts the directory.)
-    const directory = path.dirname(htpasswdPath);
-    const temporary = path.join(directory, `.htpasswd.tmp-${process.pid}-${Date.now()}`);
-    await fs.writeFile(temporary, nextText, { mode: 0o644 });
+    // Serialize the read/verify/replace operation across cooperating processes.
+    // The private lock directory and replacement are on the same filesystem.
+    const lock = `${htpasswdPath}.change-lock`;
     try {
-      await fs.rename(temporary, htpasswdPath);
+      await fs.mkdir(lock, {mode: 0o700});
     } catch (error) {
-      await fs.rm(temporary, { force: true });
-      if (error.code === "EBUSY" || error.code === "EXDEV") {
-        return json(res, 500, {
-          error: {
-            code: "ATOMIC_WRITE_UNAVAILABLE",
-            message: "当前部署方式无法原子替换密码文件；请改为挂载目录后重试，未修改旧密码。"
-          }
-        });
-      }
+      if (error.code === 'EEXIST') return json(res, 409, {error: {code: 'BUSY', message: '已有改密请求正在处理，请核对结果后重试。'}});
       throw error;
     }
-    if (onChanged) await onChanged();
+    const temporary = path.join(lock, 'replacement');
+    try {
+      const stat = await fs.lstat(htpasswdPath);
+      if (!stat.isFile()) throw new Error('Expected a regular account file');
+      const original = await fs.readFile(htpasswdPath);
+      const lines = new TextDecoder('utf-8', {fatal: true, ignoreBOM: true}).decode(original).split(/(\r?\n)/);
+      const matches = lines.filter(line => line.startsWith(`${adminUser}:`));
+      if (matches.length > 1) return json(res, 409, {error: {code: 'AMBIGUOUS_ACCOUNT', message: '账号记录重复，未更新。'}});
+      const fields = matches[0]?.split(':');
+      if (!fields || !verifyPassword(credentials.password, fields[1])) {
+        return json(res, 401, { error: { code: 'BAD_CURRENT_PASSWORD', message: '当前密码不正确。' } });
+      }
+      fields[1] = apr1(body.newPassword);
+      lines[lines.indexOf(matches[0])] = fields.join(':');
+      await fs.writeFile(temporary, lines.join(''), {flag: 'wx', mode: stat.mode & 0o777});
+      if (!(await fs.readFile(htpasswdPath)).equals(original)) {
+        return json(res, 409, {error: {code: 'ACCOUNT_CHANGED', message: '账号文件已变化，请核对后重试。'}});
+      }
+      await fs.rename(temporary, htpasswdPath);
+    } catch (error) {
+      if (error.code === 'EBUSY' || error.code === 'EXDEV') {
+        return json(res, 500, {error: {code: 'ATOMIC_WRITE_UNAVAILABLE', message: '当前部署方式无法原子替换密码文件；未修改旧密码。'}});
+      }
+      throw error;
+    } finally {
+      await fs.rm(temporary, {force: true}).catch(() => console.error('Account temporary file cleanup failed'));
+      await fs.rmdir(lock).catch(() => console.error('Account lock cleanup failed'));
+    }
+    if (onChanged) {
+      try { await onChanged(); } catch { console.error('Post-change callback failed after account update'); }
+    }
     return json(res, 200, { ok: true, message: "密码已更新；Nginx 下一次请求即使用新密码。" });
   };
 }

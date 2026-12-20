@@ -328,7 +328,7 @@ class ContentStore {
     }
     return { id, content: this.editableText(this.text(id, targetRevision), await this.allowed(id)), revision: targetRevision };
   }
-  async restore({ id, targetRevision, expectedRevision }) {
+  async restore({ id, targetRevision, expectedRevision, expectedDraftRevision }) {
     return this.lock(async () => {
       await this.allowed(id);
       if (!/^[a-f0-9]{40}$/.test(targetRevision)) fail("INVALID_VERSION", "版本标识无效。");
@@ -337,7 +337,21 @@ class ContentStore {
       } catch {
         fail("UNKNOWN_VERSION", "只能恢复正式历史中的版本。", 404);
       }
-      return this.advance(id, this.editableText(this.text(id, targetRevision), await this.allowed(id)), expectedRevision, `恢复页面历史：${id}`);
+      const page = await this.allowed(id);
+      const target = this.editableText(this.text(id, targetRevision), page);
+      if (this.reviewWorkflow) {
+        // Roll back only a confirmed, approved version to another canonical text.
+        // A pending or newly approved draft must not be invalidated by a rollback.
+        const draft = await this.draft(id);
+        if (!draft || draft.draftRevision !== expectedDraftRevision) fail('DRAFT_CONFLICT', '恢复前请重新核对草稿修订。', 409);
+        const current = this.editableText(this.text(id), page);
+        if (draft.reviewStatus !== 'approved' || draft.reviewRevision !== draft.draftRevision
+          || draft.baseRevision === expectedRevision || draft.content !== current) {
+          fail('REVIEW_REQUIRED', '仅在已批准修订确认为本机版本后，才能恢复历史。', 409);
+        }
+        if (target === current) fail('NO_CHANGES', '历史版本与当前正文相同。', 409);
+      }
+      return this.advance(id, target, expectedRevision, `恢复页面历史：${id}`);
     });
   }
   // ⚠️ No remote adapter is configured; this is not an implicit GitHub push.

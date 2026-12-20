@@ -99,6 +99,7 @@ test('serves the account page and blocks traversal', async t => {
   await handler(fakeReq({ method: 'GET', url: '/account.html' }), res);
   assert.equal(res.statusCode, 200);
   assert.match(res.body, /修改管理员密码/);
+  assert.match(res.headers['Content-Security-Policy'], /script-src 'self';.*form-action 'self'/);
   assert.match(res.body, /<form id="account-form" method="post" action="api\/password"/);
   assert.doesNotMatch(res.body, /action="javascript:/);
   // CSP is script-src 'self': the page must not rely on inline scripts.
@@ -114,6 +115,39 @@ test('serves the account page and blocks traversal', async t => {
   res = fakeRes();
   await handler(fakeReq({ method: 'GET', url: '/../package.json' }), res);
   assert.equal(res.statusCode, 404);
+});
+
+test('concurrent account writers produce one valid receipt and preserve other records', async t => {
+  const {htpasswd, handler} = await fixture(t);
+  const other = createAccountHandler({htpasswdPath: htpasswd});
+  const prefix = '# keep this comment\r\nother:other-record\r\n\r\n';
+  const suffix = ':note\r\n# end';
+  await fs.writeFile(htpasswd, prefix + (await fs.readFile(htpasswd, 'utf8')).trimEnd() + suffix);
+  const requests = [handler, other].map(async (handle, i) => {
+    const res = fakeRes();
+    const value = `Test-only-pass-${i}`;
+    await handle(fakeReq({headers: {'content-type': 'application/json', authorization: auth('OldPassword123!')},
+      body: JSON.stringify({newPassword: value, confirmPassword: value})}), res);
+    return {value, status: res.statusCode};
+  });
+  const results = await Promise.all(requests);
+  assert.equal(results.filter(x => x.status === 200).length, 1);
+  assert.equal(results.filter(x => [409, 401].includes(x.status)).length, 1);
+  const text = await fs.readFile(htpasswd, 'utf8');
+  assert.ok(text.startsWith(prefix + 'admin:') && text.endsWith(suffix));
+  const hash = text.slice(prefix.length + 'admin:'.length, -suffix.length);
+  for (const {value, status} of results) assert.equal(verifyPassword(value, hash), status === 200);
+});
+
+test('configured account origin rejects other hosts and missing or mismatched write origins', async t => {
+  const {htpasswd} = await fixture(t);
+  const origin = 'https://editor.example';
+  const handler = createAccountHandler({htpasswdPath: htpasswd, origin});
+  for (const headers of [{host:'other.example', origin}, {host:'editor.example'}, {host:'editor.example', origin:'https://other.example'}]) {
+    const res = fakeRes();
+    await handler(fakeReq({headers}), res);
+    assert.equal(res.statusCode, 403);
+  }
 });
 
 test('rate-limits ingress per address', async t => {
