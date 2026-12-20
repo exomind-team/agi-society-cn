@@ -52,7 +52,8 @@ export function createAccountHandler({
   now = () => Date.now()
 } = {}) {
   if (!htpasswdPath) throw new Error("htpasswdPath is required");
-  const expected = origin ? new URL(origin) : null;
+  if (!origin) throw new Error("origin is required for the account service");
+  const expected = new URL(origin);
   const ingress = new Map();
 
   function rateLimited(ip) {
@@ -65,9 +66,9 @@ export function createAccountHandler({
   }
 
   return async function handle(req, res) {
-    if ((expected && req.headers.host !== expected.host)
-      || (req.headers.origin && expected && req.headers.origin !== expected.origin)
-      || (req.method === 'POST' && expected && !req.headers.origin)
+    if (req.headers.host !== expected.host
+      || (req.headers.origin && req.headers.origin !== expected.origin)
+      || (req.method === 'POST' && !req.headers.origin)
       || (req.method === 'POST' && req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')) {
       return json(res, 403, {error: {code: 'ORIGIN_DENIED', message: '需要同源请求。'}});
     }

@@ -43,11 +43,13 @@ Private drafts must not enter canonical Git objects/history, generated public ar
 
 Run `node --test tests/security-review.test.mjs` from the project root. The suite uses disposable local data directories, real local Git operations, and direct HTTP-handler requests. It does not open a browser, use external services, or establish network/browser security acceptance.
 
-Independent review execution: **17/17 passed** on 2026-10-21. Coverage: draft exclusion from canonical Git objects/history; invalid page paths and action names; unsafe source forms; stale and concurrent draft writes; a late canonical-ref race; restore-as-new-commit; rejection of unreachable history; exact Host/Origin for sensitive reads; denied static traversal; malformed requests and content-type checks; server-enforced read-only mode; actual v7 protected text byte preservation and restore; rejected injection and prefix/suffix drift. Retained draft base revision, stale flag, and matches-published status are checked. See tests/security-review-results.txt.
+Historical focused security execution: **17/17 passed** on 2026-10-21. Coverage included draft exclusion from canonical Git objects/history; invalid page paths/actions; unsafe source; stale/concurrent draft writes; Git ref race; restore-as-new-commit; unreachable history; Host/Origin; static traversal; malformed requests; read-only mode; and protected v7 text preservation. The historical result file was not committed and is not part of the current evidence.
 
-UI lifecycle review also inspected and ran the author’s 16 tests, including deterministic successful publish/restore followed by read failure: the successful revision receipt remains available, refresh failure is separate, and repeat writes are blocked until reconciliation. Unknown write outcomes also block blind retry. These are logic/static tests, not real-browser evidence.
+Historical UI lifecycle review also ran 16 focused tests. Current automated suite and isolated browser evidence are recorded with the 2026-12-20 candidate and must be rerun for each source revision.
 
-One ordinary installed Chromium launch was attempted with Playwright chromiumSandbox:true after loopback HTTP became available. It failed before any page with process_singleton_posix.cc:297, socket() failed: Operation not permitted, SIGABRT. No retry with weakened flags was made. Actual DOM screenshots, browser focus, and native IME acceptance remain unverified. Loopback HTTP success does not establish browser availability or authentication.
+2026-12-20 candidate checks: `npm test` **126/126 passed** (Node 22.23.4); isolated loopback Git + ego browser passed both review simulation and pinned fixture paths. The Pages artifact is a memory-only static preview; no account, reviewer identity, production server, or live website deployment is included. Evidence directory: `2026-12-02 ARC-02 内网部署验收/evidence/AGI-EDITOR-V2-EGO-20261220-232ac3d/`.
+
+Historical note (2026-10-21): an ordinary Playwright Chromium launch failed before opening a page with a socket permission error. A later ego-browser loopback check does not imply native IME, accessibility, production browser, or authentication acceptance.
 
 ## Before any public or production exposure
 

@@ -8,7 +8,7 @@ import { apr1, verifyPassword, parseHtpasswd, formatHtpasswd } from '../server/p
 
 function fakeReq({ method = 'POST', url = '/api/password', headers = {}, body = '', ip = '127.0.0.1' }) {
   const req = {
-    method, url, headers, socket: { remoteAddress: ip },
+    method, url, headers: {host:'editor.example', origin:'http://editor.example', ...headers}, socket: { remoteAddress: ip },
     async *[Symbol.asyncIterator]() {
       if (body) yield Buffer.from(body);
     }
@@ -31,13 +31,14 @@ async function fixture(t) {
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const htpasswd = path.join(root, '.htpasswd');
   await fs.writeFile(htpasswd, formatHtpasswd(new Map([['admin', apr1('OldPassword123!', 'abcdefgh')]])), { mode: 0o644 });
-  return { root, htpasswd, handler: createAccountHandler({ htpasswdPath: htpasswd }) };
+  const origin = 'http://editor.example';
+  return { root, htpasswd, origin, handler: createAccountHandler({ htpasswdPath: htpasswd, origin }) };
 }
 
 const auth = password => 'Basic ' + Buffer.from(`admin:${password}`).toString('base64');
 
 test('rejects missing auth and wrong current password', async t => {
-  const { handler, htpasswd } = await fixture(t);
+  const { handler, htpasswd, origin } = await fixture(t);
   const before = await fs.readFile(htpasswd, 'utf8');
 
   let res = fakeRes();
@@ -55,13 +56,13 @@ test('rejects missing auth and wrong current password', async t => {
 });
 
 test('changes password atomically and old password stops working', async t => {
-  const { handler, htpasswd } = await fixture(t);
+  const { handler, htpasswd, origin } = await fixture(t);
   let changed = 0;
-  const h = createAccountHandler({ htpasswdPath: htpasswd, onChanged: () => { changed++; } });
+  const h = createAccountHandler({ htpasswdPath: htpasswd, origin, onChanged: () => { changed++; } });
 
   const res = fakeRes();
   await h(fakeReq({
-    headers: { 'content-type': 'application/json', authorization: auth('OldPassword123!') },
+    headers: {host:'editor.example', origin, 'content-type': 'application/json', authorization: auth('OldPassword123!')},
     body: JSON.stringify({ newPassword: 'NewPassword456!', confirmPassword: 'NewPassword456!' })
   }), res);
   assert.equal(res.statusCode, 200);
@@ -74,11 +75,11 @@ test('changes password atomically and old password stops working', async t => {
 });
 
 test('enforces policy and JSON/content-type checks', async t => {
-  const { handler, htpasswd } = await fixture(t);
-  const headers = { 'content-type': 'application/json', authorization: auth('OldPassword123!') };
+  const { handler, htpasswd, origin } = await fixture(t);
+  const headers = {host:'editor.example', origin, 'content-type': 'application/json', authorization: auth('OldPassword123!') };
 
   let res = fakeRes();
-  await handler(fakeReq({ headers: { authorization: auth('OldPassword123!') }, body: '{}' }), res);
+  await handler(fakeReq({ headers: {origin, authorization: auth('OldPassword123!') }, body: '{}' }), res);
   assert.equal(res.statusCode, 415);
 
   res = fakeRes();
@@ -94,7 +95,7 @@ test('enforces policy and JSON/content-type checks', async t => {
 });
 
 test('serves the account page and blocks traversal', async t => {
-  const { handler } = await fixture(t);
+  const { handler, origin } = await fixture(t);
   let res = fakeRes();
   await handler(fakeReq({ method: 'GET', url: '/account.html' }), res);
   assert.equal(res.statusCode, 200);
@@ -118,15 +119,15 @@ test('serves the account page and blocks traversal', async t => {
 });
 
 test('concurrent account writers produce one valid receipt and preserve other records', async t => {
-  const {htpasswd, handler} = await fixture(t);
-  const other = createAccountHandler({htpasswdPath: htpasswd});
+  const {htpasswd, handler, origin} = await fixture(t);
+  const other = createAccountHandler({htpasswdPath: htpasswd, origin});
   const prefix = '# keep this comment\r\nother:other-record\r\n\r\n';
   const suffix = ':note\r\n# end';
   await fs.writeFile(htpasswd, prefix + (await fs.readFile(htpasswd, 'utf8')).trimEnd() + suffix);
   const requests = [handler, other].map(async (handle, i) => {
     const res = fakeRes();
     const value = `Test-only-pass-${i}`;
-    await handle(fakeReq({headers: {'content-type': 'application/json', authorization: auth('OldPassword123!')},
+    await handle(fakeReq({headers: {host:'editor.example', origin, 'content-type': 'application/json', authorization: auth('OldPassword123!')},
       body: JSON.stringify({newPassword: value, confirmPassword: value})}), res);
     return {value, status: res.statusCode};
   });
@@ -143,17 +144,22 @@ test('configured account origin rejects other hosts and missing or mismatched wr
   const {htpasswd} = await fixture(t);
   const origin = 'https://editor.example';
   const handler = createAccountHandler({htpasswdPath: htpasswd, origin});
-  for (const headers of [{host:'other.example', origin}, {host:'editor.example'}, {host:'editor.example', origin:'https://other.example'}]) {
+  for (const headers of [{host:'other.example', origin}, {host:'editor.example', origin:undefined}, {host:'editor.example', origin:'https://other.example'}]) {
     const res = fakeRes();
     await handler(fakeReq({headers}), res);
     assert.equal(res.statusCode, 403);
   }
 });
 
+test('account service construction requires its accepted origin', async t => {
+  const {htpasswd} = await fixture(t);
+  assert.throws(() => createAccountHandler({htpasswdPath: htpasswd}), /origin is required/);
+});
+
 test('rate-limits ingress per address', async t => {
-  const { htpasswd } = await fixture(t);
+  const { htpasswd, origin } = await fixture(t);
   let now = 1000;
-  const handler = createAccountHandler({ htpasswdPath: htpasswd, now: () => now });
+  const handler = createAccountHandler({ htpasswdPath: htpasswd, origin, now: () => now });
   let last;
   for (let i = 0; i < 31; i++) {
     last = fakeRes();

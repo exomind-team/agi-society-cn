@@ -19,6 +19,9 @@ test('standalone demo embeds each script intact', async t => {
   assert.match(out, /Built standalone demo/);
 
   const html = await fs.readFile(path.join(root, 'admin-editor-demo.html'), 'utf8');
+  const checkedIn = await fs.readFile(path.join(tool, 'admin-editor-demo.html'), 'utf8');
+  assert.equal(html, checkedIn, 'checked-in demo must match a fresh build from web/');
+  assert.match(html, /<body data-demo="true">/);
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
   assert.equal(scripts.length, 3);
   for (const [index, code] of scripts.entries()) {
@@ -26,4 +29,5 @@ test('standalone demo embeds each script intact', async t => {
     assert.equal(code.includes('<!doctype'), false, `script ${index} must not contain inserted HTML`);
   }
   assert.equal(html.includes('<script src="'), false);
+  assert.equal(/<link\b[^>]*rel="stylesheet"/i.test(html), false);
 });
