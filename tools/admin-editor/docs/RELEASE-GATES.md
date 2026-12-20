@@ -47,7 +47,13 @@ Historical focused security execution: **17/17 passed** on 2026-10-21. Coverage 
 
 Historical UI lifecycle review also ran 16 focused tests. Current automated suite and isolated browser evidence are recorded with the 2026-12-20 candidate and must be rerun for each source revision.
 
-2026-12-20 candidate checks: `npm test` **126/126 passed** (Node 22.23.4); isolated loopback Git + ego browser passed both review simulation and pinned fixture paths. The Pages artifact is a memory-only static preview; no account, reviewer identity, production server, or live website deployment is included. Evidence directory: `2026-12-02 ARC-02 内网部署验收/evidence/AGI-EDITOR-V2-EGO-20261220-232ac3d/`.
+2026-12-20 runtime baseline `eecd632`: `npm test` **126/126 passed** (Node 22.23.4); isolated loopback Git + ego browser passed both review simulation and pinned fixture paths. External operator evidence (not in this repository): `2026-12-02 ARC-02 内网部署验收/evidence/AGI-EDITOR-V2-EGO-20261220-eecd632/`.
+
+## Standalone demonstration (separate release target)
+
+This repository's Pages workflow publishes the **VitePress website**. It does not include this tool. Never replace its `dist-pages/index.html` with the editor. The only Pages destination for the self-contained demo is the separate [ARCJ137442/agi-admin-editor-demo](https://github.com/ARCJ137442/agi-admin-editor-demo) repository (`main`, `/`), whose index opens `admin-editor-demo.html`. A source-branch push here does not update that site.
+
+For an approved demo release, compare the standalone file built by `npm run build:demo` with the committed artifact and the separate repository's default file and versioned snapshot. Record the source revision and SHA-256, obtain independent review of the actual pair, then verify the public response and reset behavior. Publish only the static interface and its release metadata. It uses page memory only: no server storage, accounts, reviewer identities, or publishing API. The following production gates concern the service, not the standalone HTML.
 
 Historical note (2026-10-21): an ordinary Playwright Chromium launch failed before opening a page with a socket permission error. A later ego-browser loopback check does not imply native IME, accessibility, production browser, or authentication acceptance.
 

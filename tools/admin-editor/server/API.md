@@ -4,7 +4,7 @@ Node 20+ and Git; no npm dependencies or scripts installed. Cloud-local prototyp
 
 ## Start
 
-From `agi-online-editor-work`:
+From `tools/admin-editor`:
 
 ```sh
 node server/cli.mjs init-demo ./local-editor-data
@@ -35,7 +35,7 @@ Open `http://127.0.0.1:8787`. This requires a host able to bind sockets; HTTP ha
 
 `content.git` is a dedicated bare Git repository, canonical ref `refs/heads/published`. No real site checkout is used. `private-drafts` and manifest are outside Git. Static HTTP serves five application files (`index.html`, `styles.css`, `core.js`, `markdown.js`, `app.js`), never data directory, Git objects, draft files or manifests. New data root/private directory modes are owner-only on POSIX; pre-existing root permissions and host security remain operator responsibilities. Origin/Host checks mitigate browser cross-origin access; they are not authentication against another local process or OS user.
 
-The separate `account-server.mjs` has no CLI/HTTP listener in this package. A caller constructing it must pass the accepted `origin`; construction fails closed without it. It is not part of the editor’s static HTTP routes.
+The separate `account-server.mjs` exports a handler and a server factory; there is no CLI that starts it here. Pass the accepted HTTP(S) `origin` explicitly; construction fails closed without it. The bundled form uses the default account name `admin`. It is not part of the editor’s static routes or standalone demo. A crash may leave a `.change-lock` directory beside the account file. Verify all writers have stopped and reconcile the file before operator recovery; do not automatically remove a lock by age.
 
 Global atomic mkdir lock coordinates cooperating store processes; Git `update-ref` compares expected old revision against all Git writers. Crashed process may leave `.write-lock`; operators must verify no writer remains before removing a stale lock. No automatic lock stealing. Git dangling prepared objects after failed CAS are harmless but not immediately garbage-collected. Private draft atomic rename is not a power-loss durability promise (no fsync). Initialization should use a fresh directory; incomplete initialization remains for inspection rather than silently replacing an existing store.
 

@@ -11,17 +11,17 @@
 
 采用安静的蓝灰内容工作台，左侧页面列表，正文作为主要工作区域。没有营销首屏和大块仪表卡。保存草稿与确认正式版本始终可见；格式说明、历史和外部同步按需展开。红绿变化同时包含 +/−、新增/删除标签，不依赖颜色。
 
-主动作使用「确认正式版本」而不是假称「发布到网站」。本轮后端只创建本机内容仓库正式版本，尚未连接构建、部署或公开托管同步。每次结果按这一实际层级反馈。
+服务端主动作是「确认本机正式版本」，只创建本机内容仓库版本；独立静态演示使用「确认演示版本」，刷新即重置。两者均不执行官网构建、部署或同步。
 
-编辑器是正文纯文本输入，不声称所见即所得。阅读预览只用 `textContent`，不会执行 HTML、Vue 组件、脚本、外部图片或链接。来源按现有正文格式保留，没有凭空添加不兼容的元数据字段。
+编辑器接收正文文字，阅读预览用 DOM 节点渲染 Markdown 子集。允许的链接可主动打开，原始 HTML、Vue 组件和脚本按文字显示。预览不代表 VitePress 最终布局。
 
-变化比较裁掉相同首尾，中间按完整删除/新增块展示；这是明确标注的简洁块级比较，不伪称最小逐行 diff。长文精确行级算法为后续优化。
+变化比较裁掉相同首尾，按最长公共子序列逐行比较中间部分，展示增删、行号和相邻上下文。
 
 ## API 契约
 
-与后端代理约定：GET `/api/pages`；POST `/api/action` JSON 包含 action 和参数。见后端 `API.md`（后端完成后）。
+GET `/api/pages`；POST `/api/action` JSON 包含 action 和参数。见[服务端接口](server/API.md)。
 
-- read、saveDraft、publish、history、readVersion、restore、syncStatus。
+- read、saveDraft、preview、publish、history、readVersion、restore、syncStatus；仅审核模拟模式支持 submitForReview、decideReview。
 - `baseRevision` 与 `expectedDraftRevision` 用于草稿冲突；正式版本操作必须带 `expectedRevision`。
 - 请求失败保留输入；409 呈现可下载当前文字、载入最新版的恢复路径。不会静默重试覆盖。
 - 预览当前未保存文字是本地阅读，不发送写请求。

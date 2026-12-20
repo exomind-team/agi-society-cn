@@ -23,7 +23,9 @@ node server/cli.mjs init-demo ./local-editor-data
 node server/cli.mjs serve ./local-editor-data 8787
 ```
 
-不要把两种初始化命令指向同一目录。初始化拒绝覆盖已有或不完整的数据目录。网页静态文件位于 web/。独立 HTML 演示如果存在，仅是内存交互，不代表服务端保存。
+不要把两种初始化命令指向同一目录。初始化拒绝覆盖已有或不完整的数据目录。服务端界面位于 `web/`。未保存文字在当前标签页按入口路径、页面及版本核对恢复；冲突时先下载本机副本，再载入最新版。浏览器禁用存储或关闭标签页后不能依靠此副本。
+
+运行 `npm run build:demo` 生成 `admin-editor-demo.html`。[独立 GitHub Pages 演示站](https://arcj137442.github.io/agi-admin-editor-demo/) 只展示页面内存中的示例编辑、比较、预览、确认和历史恢复。刷新即重置，不连接服务端，也不提供审核角色。发布到[独立演示仓库](https://github.com/ARCJ137442/agi-admin-editor-demo)与本仓库 VitePress 官网的部署相互独立，详见[发布边界](docs/RELEASE-GATES.md)。
 
 ## 已实现
 
